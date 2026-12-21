@@ -90,12 +90,12 @@ HEADPHONE_MUSEUM: Dict[str, HeadphoneProfile] = {
             BiquadFilter("PK", 5600.0, +3.1, 3.20),  # Classic HD 800 S 5.6 kHz resolution peak
             BiquadFilter("HS", 10500.0, +1.6, 0.80), # Airy open-back extension
         ),
-        crossfeed_level=0.14,
+        crossfeed_level=0.0,
         crossfeed_delay_ms=0.26,
         crossfeed_lp_hz=2100.0,
         tube_harmonic_db=-120.0,
         notes=(
-            "Includes angled large-diaphragm crossfeed (0.26 ms ITD) to push stage forward.",
+            "Olive & Welti (AES) pure FR transfer: zero mono-izing crossfeed preserves full open-back width.",
             "Signature 2 kHz recess + 5.6 kHz detail peak.",
         ),
     ),
@@ -111,7 +111,7 @@ HEADPHONE_MUSEUM: Dict[str, HeadphoneProfile] = {
             BiquadFilter("PK", 6200.0, -0.9, 2.20),  # Non-fatiguing upper presence
             BiquadFilter("HS", 11000.0, +2.2, 0.75), # Effortless electrostatic top-end air
         ),
-        crossfeed_level=0.11,
+        crossfeed_level=0.0,
         crossfeed_delay_ms=0.22,
         crossfeed_lp_hz=2400.0,
         tube_harmonic_db=-62.0,
@@ -131,7 +131,7 @@ HEADPHONE_MUSEUM: Dict[str, HeadphoneProfile] = {
             BiquadFilter("PK", 4200.0, +0.6, 2.00),  # Micro-detail clarity without edge
             BiquadFilter("HS", 10000.0, +1.8, 0.78), # Ultra-smooth electrostatic air
         ),
-        crossfeed_level=0.10,
+        crossfeed_level=0.0,
         crossfeed_delay_ms=0.21,
         crossfeed_lp_hz=2500.0,
         tube_harmonic_db=-68.0,
@@ -152,7 +152,7 @@ HEADPHONE_MUSEUM: Dict[str, HeadphoneProfile] = {
             BiquadFilter("PK", 4800.0, -1.8, 2.10),  # Smooth, organic treble transition
             BiquadFilter("HS", 9500.0, +1.4, 0.85),  # Delicate bio-cellulose sparkle
         ),
-        crossfeed_level=0.06,
+        crossfeed_level=0.0,
         crossfeed_delay_ms=0.19,
         crossfeed_lp_hz=1700.0,
         cup_reflections_ms=(
@@ -178,7 +178,7 @@ HEADPHONE_MUSEUM: Dict[str, HeadphoneProfile] = {
             BiquadFilter("PK", 5000.0, -1.6, 2.00),  # Velvety upper presence
             BiquadFilter("HS", 9800.0, +1.5, 0.85),  # Bio-cellulose shimmer
         ),
-        crossfeed_level=0.06,
+        crossfeed_level=0.0,
         crossfeed_delay_ms=0.19,
         crossfeed_lp_hz=1700.0,
         cup_reflections_ms=(

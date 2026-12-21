@@ -30,6 +30,7 @@ from dsp_core import (
     save_wav_32bit_float,
 )
 from headphone_museum import AIRPODS_PRO_3_TO_DF_FILTERS, build_ear_calibration_filters
+from hrir_engine import brown_duda_structural_hrir, load_default_kemar
 
 SPEED_OF_SOUND = 343.0  # m/s
 HEAD_RADIUS_M = 0.0875  # average human head radius (m)
@@ -236,57 +237,34 @@ def _binaural_hrtf_taps(
     azimuth_rad: float,
     elevation_rad: float,
     fs: int = DEFAULT_SR,
-    tap_len: int = 128,
+    tap_len: int = 140,
     extra_delay_samp: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Analytical binaural HRTF pair (h_left, h_right) for a source at (az, el).
+    """Binaural HRIR pair (h_left, h_right) for a source at (az, el).
 
+    Primary (Plan B): Real measured MIT KEMAR Diffuse-Field HRIR (Gardner & Martin, 1994).
+    Fallback (Plan A): Brown & Duda (1998) pole-zero spherical head + 5-tap pinna model.
     Convention: az = 0 straight ahead, +az = right, -az = left; el = 0 horizontal.
     """
-    itd_s = _woodworth_itd_sec(azimuth_rad)
-    # Center base delay at 32 samples (+ sub-sample fractional offset) so fractional delays fit cleanly
-    base_d = 32.0 + float(extra_delay_samp)
-    delay_l = base_d + (itd_s * fs if itd_s > 0.0 else 0.0)
-    delay_r = base_d + (-itd_s * fs if itd_s < 0.0 else 0.0)
+    kemar = load_default_kemar() if fs == DEFAULT_SR else None
+    if kemar is not None:
+        hl, hr = kemar.get_hrir(azimuth_rad, elevation_rad)
+        # Apply sub-sample fractional delay shift when needed
+        if abs(extra_delay_samp) > 1e-4:
+            frac = float(extra_delay_samp)
+            hl = (1.0 - frac) * hl + frac * np.roll(hl, 1)
+            hr = (1.0 - frac) * hr + frac * np.roll(hr, 1)
+            hl[0] *= (1.0 - frac)
+            hr[0] *= (1.0 - frac)
+        return hl, hr
 
-    def _frac_imp(d: float) -> np.ndarray:
-        n = np.arange(tap_len, dtype=np.float64)
-        h = np.sinc(n - d)
-        win = np.hanning(tap_len)
-        h *= win
-        s = float(np.sum(h))
-        return h / s if abs(s) > 1e-9 else h
-
-    hl = _frac_imp(delay_l)
-    hr = _frac_imp(delay_r)
-
-    # Head shadowing ILD: contralateral ear loses high frequencies above ~750 Hz
-    sin_az = math.sin(azimuth_rad)  # +1 full right, -1 full left
-    cos_az = math.cos(azimuth_rad)  # +1 front, -1 back
-
-    # Contralateral shadow dB (up to -11 dB at 90 deg)
-    shadow_l_db = -10.5 * max(0.0, sin_az) + 1.8 * max(0.0, -sin_az)
-    shadow_r_db = -10.5 * max(0.0, -sin_az) + 1.8 * max(0.0, sin_az)
-
-    # Front-back pinna shading: sources behind listener lose 3-9 kHz brightness
-    fb_db = -3.2 * max(0.0, -cos_az)
-    # Elevation pinna notch shift (7.5 kHz horizontal -> 10.5 kHz elevated)
-    el_norm = float(np.clip(elevation_rad / (math.pi / 2.0), -1.0, 1.0))
-    pinna_notch_hz = 7600.0 + 2400.0 * el_norm
-
-    filters_l = [
-        BiquadFilter("HS", 1100.0, shadow_l_db, 0.70),
-        BiquadFilter("HS", 4500.0, fb_db, 0.75),
-        BiquadFilter("PK", pinna_notch_hz, -2.2 + 1.2 * el_norm, 3.2),
-    ]
-    filters_r = [
-        BiquadFilter("HS", 1100.0, shadow_r_db, 0.70),
-        BiquadFilter("HS", 4500.0, fb_db, 0.75),
-        BiquadFilter("PK", pinna_notch_hz, -2.2 + 1.2 * el_norm, 3.2),
-    ]
-    hl = apply_peq(hl, filters_l, fs=fs, preamp_db=0.0)
-    hr = apply_peq(hr, filters_r, fs=fs, preamp_db=0.0)
-    return hl, hr
+    return brown_duda_structural_hrir(
+        azimuth_rad,
+        elevation_rad,
+        fs=fs,
+        tap_len=tap_len,
+        extra_delay_samp=extra_delay_samp,
+    )
 
 
 def _surface_reflection_filter(

@@ -1,7 +1,7 @@
 # AirPods Pro 3 (ANC On) -> Sennheiser HD 800 S
 # Format: EqualizerAPO / iOS 27 System PEQ (48 kHz)
 # Target device: AirPods Pro 3 (ANC On, iOS 27 Default/Recommended EQ, Spatial Audio OFF)
-# Includes angled large-diaphragm crossfeed (0.26 ms ITD) to push stage forward.
+# Olive & Welti (AES) pure FR transfer: zero mono-izing crossfeed preserves full open-back width.
 # Signature 2 kHz recess + 5.6 kHz detail peak.
 Preamp: -2.63 dB
 Filter 1: ON LSC Fc 85.0 Hz Gain -3.40 dB Q 0.710

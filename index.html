@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AirPods Pro 3 虚拟录音室 &amp; 传奇耳机博物馆</title>
+  <title>AirPods Pro 3 虚拟录音室 &amp; 传奇耳机博物馆 v3 (MIT KEMAR)</title>
   <style>
     :root {
       --bg: #0b0d12;
@@ -105,11 +105,13 @@
     <header class="card">
       <div class="row between">
         <div>
-          <h1>AirPods Pro 3 虚拟录音室 &amp; 传奇耳机博物馆 v2</h1>
-          <div class="muted" style="margin-top:2px;">宽声场 M/S 空间架构 + 等响度 A/B 对比 · 建议戴 AirPods Pro 3 开 ANC、关系统空间音频、默认 EQ</div>
+          <h1>AirPods Pro 3 虚拟录音室 &amp; 传奇耳机博物馆 v3</h1>
+          <div class="muted" style="margin-top:2px;">
+            MIT KEMAR 实测人工头 HRIR (Gardner &amp; Martin 1994) + Brown &amp; Duda (1998) Fallback + Olive &amp; Welti (AES) 虚拟耳机规范
+          </div>
         </div>
         <div class="row">
-          <button id="btnBypass" type="button" class="btn">DSP: 开启 (点此等响度对比原声)</button>
+          <button id="btnBypass" type="button" class="btn">DSP: 开启 (等响度对比原声)</button>
           <label class="pill-check">
             <input id="chkApp3Comp" type="checkbox" checked />
             <span>AirPods Pro 3 逆向补偿</span>
@@ -137,17 +139,16 @@
         </div>
       </div>
 
-      <!-- Global Stage Width Control -->
       <div class="row divider" style="gap:14px;">
         <div class="slider-group" style="flex:1; min-width:200px;">
           <div class="row between">
-            <span class="muted">声场宽度 / 脱头感 (Stage Width · 低频保持居中不散)</span>
-            <span id="valWidth" class="mono" style="font-size:12px;">125% (开阔)</span>
+            <span class="muted">声场宽度微调 (默认 100% 原生无味精，按 Olive &amp; Welti 规范)</span>
+            <span id="valWidth" class="mono" style="font-size:12px;">100% (原生)</span>
           </div>
-          <input id="rngWidth" type="range" min="80" max="170" step="5" value="125" />
+          <input id="rngWidth" type="range" min="80" max="150" step="5" value="100" />
         </div>
-        <span id="trackLabel" class="muted" style="flex:1; min-width:180px;">当前音源：内置立体声试听曲</span>
-        <span id="engineStatus" class="muted mono">就绪 · 48 kHz</span>
+        <span id="trackLabel" class="muted" style="flex:1; min-width:160px;">当前音源：内置立体声试听曲</span>
+        <span id="hrirStatusBadge" class="muted mono">HRIR: 加载 MIT KEMAR 中...</span>
       </div>
     </header>
 
@@ -155,7 +156,7 @@
     <div class="tabs between">
       <div class="row" style="gap:8px;">
         <button id="tabHeadphone" type="button" class="btn btn-primary">🏛️ 传奇耳机博物馆</button>
-        <button id="tabStudio" type="button" class="btn btn-ghost">🎛️ 定制声学录音室 (BRIR)</button>
+        <button id="tabStudio" type="button" class="btn btn-ghost">🎛️ 定制声学录音室 (MIT KEMAR BRIR)</button>
       </div>
       <div class="row" style="gap:8px;">
         <button id="btnExportPeq" type="button" class="btn btn-ghost">⬇ 导出 PEQ (.txt)</button>
@@ -170,17 +171,17 @@
         <!-- Headphone Museum Panel -->
         <div id="panelHeadphone" class="card stack" style="gap:12px;">
           <div class="row between">
-            <h2>选择目标神机（零卡顿实时切换）</h2>
+            <h2>选择目标神机（严格零 Crossfeed 纯频响迁移）</h2>
             <span id="hpBadge" class="muted mono">Sennheiser HD 800 S</span>
           </div>
           <div id="hpGrid" class="grid-2"></div>
           <div class="grid-3 divider" style="margin-top:0;">
             <div class="metric-box">
-              <div class="muted">大耳声场扩展</div>
-              <div id="hpInfoCrossfeed" class="metric-val mono">--</div>
+              <div class="muted">立体声声场策略</div>
+              <div id="hpInfoCrossfeed" class="metric-val mono">原生 100% (零 Crossfeed)</div>
             </div>
             <div class="metric-box">
-              <div class="muted">去相关空间/腔体 IR</div>
+              <div class="muted">腔体微声学 IR</div>
               <div id="hpInfoCup" class="metric-val mono">--</div>
             </div>
             <div class="metric-box">
@@ -193,25 +194,32 @@
         <!-- Studio Panel -->
         <div id="panelStudio" class="card stack hidden" style="gap:12px;">
           <div class="row between">
-            <h2>参数化声学录音室 (宽声场 3D ISM + Eyring RT60)</h2>
+            <h2>参数化声学录音室 (实测 HRIR + 3D ISM + Li 2018 对侧耳脱头优化)</h2>
             <span id="studioSummaryBadge" class="muted mono">22.7 m² · RT60 0.21s</span>
           </div>
-          <div class="grid-2">
+          <div class="grid-3">
             <div class="slider-group">
-              <label for="selSpeaker" class="muted">监听音箱型号 (Spinorama 轴向/离轴)</label>
-              <select id="selSpeaker">
-                <option value="genelec_8351b">Genelec 8351B (同轴三分频参考)</option>
-                <option value="neumann_kh120ii">Neumann KH 120 II (近场精准监听)</option>
-                <option value="yamaha_ns10m">Yamaha NS-10M (白盆中频显微镜)</option>
-                <option value="atc_scm25a">ATC SCM25A Pro (球顶中音传奇)</option>
+              <label for="selHrirEngine" class="muted">双耳 HRIR 引擎</label>
+              <select id="selHrirEngine">
+                <option value="kemar">MIT KEMAR 实测人工头 (默认)</option>
+                <option value="brown_duda">Brown &amp; Duda 1998 (Fallback)</option>
               </select>
             </div>
             <div class="slider-group">
-              <label for="selTreatment" class="muted">声学装修方案 (六面墙分频吸声)</label>
+              <label for="selSpeaker" class="muted">监听音箱 (Spinorama)</label>
+              <select id="selSpeaker">
+                <option value="genelec_8351b">Genelec 8351B (同轴三分频)</option>
+                <option value="neumann_kh120ii">Neumann KH 120 II (近场)</option>
+                <option value="yamaha_ns10m">Yamaha NS-10M (白盆)</option>
+                <option value="atc_scm25a">ATC SCM25A Pro (球顶中音)</option>
+              </select>
+            </div>
+            <div class="slider-group">
+              <label for="selTreatment" class="muted">声学装修方案</label>
               <select id="selTreatment">
-                <option value="pro_mastering_room">重度声学母带室 (低频陷阱+吸音棉+QRD扩散)</option>
-                <option value="mixing_control_room">标准 LEDE 混音控制室 (前死后活)</option>
-                <option value="hifi_living_room">发烧友听音客厅 (地毯+书架+窗帘)</option>
+                <option value="pro_mastering_room">重度声学母带室 (RT60≈0.2s)</option>
+                <option value="mixing_control_room">标准 LEDE 控制室 (RT60≈0.3s)</option>
+                <option value="hifi_living_room">发烧友听音客厅 (RT60≈0.5s)</option>
               </select>
             </div>
           </div>
@@ -282,7 +290,7 @@
         <div class="card stack" style="gap:8px;">
           <div class="row between">
             <h3 id="stageTitle">传奇耳机声场示意图</h3>
-            <span id="stageHint" class="muted">宽声场 M/S + 去相关空间光晕</span>
+            <span id="stageHint" class="muted">Olive &amp; Welti (AES) 原生宽声场</span>
           </div>
           <canvas id="roomCanvas" style="height:225px;"></canvas>
         </div>
@@ -293,7 +301,155 @@
   </div>
 
   <script>
-    // Refined AirPods Pro 3 compensation: open, transparent, never nasal or narrow
+    // =========================================================================
+    // 1. MIT KEMAR Real Measured HRIR Loader (Plan B) + Brown & Duda 1998 (Plan A Fallback)
+    // =========================================================================
+    let kemarBank = null; // { taps, scale, elevs, azByEl, table }
+
+    async function loadKemarHrirDataset() {
+      const badge = document.getElementById("hrirStatusBadge");
+      try {
+        const res = await fetch("./data/kemar_df_48k.json", { cache: "force-cache" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        const scale = raw.scale;
+        const taps = raw.taps;
+        const table = {};
+        const elevs = [];
+        const azByEl = {};
+        let totalCount = 0;
+
+        for (const [elStr, azMap] of Object.entries(raw.elevations)) {
+          const el = parseInt(elStr, 10);
+          elevs.push(el);
+          table[el] = {};
+          const azList = [];
+          for (const [azStr, b64] of Object.entries(azMap)) {
+            const az = parseInt(azStr, 10);
+            azList.push(az);
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const dv = new DataView(bytes.buffer);
+            const L = new Float32Array(taps);
+            const R = new Float32Array(taps);
+            for (let i = 0; i < taps; i++) {
+              L[i] = (dv.getInt16(i * 4, true) / 32767.0) * scale;
+              R[i] = (dv.getInt16(i * 4 + 2, true) / 32767.0) * scale;
+            }
+            table[el][az] = [L, R];
+            totalCount++;
+          }
+          azList.sort((a, b) => a - b);
+          azByEl[el] = azList;
+        }
+        elevs.sort((a, b) => a - b);
+        kemarBank = { taps, scale, elevs, azByEl, table };
+        badge.textContent = `HRIR: MIT KEMAR 实测 (${totalCount}角度 · 48kHz)`;
+        if (state.mode === "studio") updateRoutingAndDSP(true);
+      } catch (err) {
+        kemarBank = null;
+        badge.textContent = "HRIR: Brown & Duda 1998 (Fallback)";
+      }
+    }
+
+    function lookupKemarHrir(azRad, elRad) {
+      const azDeg = (Math.atan2(Math.sin(azRad), Math.cos(azRad)) * 180) / Math.PI;
+      const absAz = Math.abs(azDeg);
+      const { elevs, azByEl, table, taps } = kemarBank;
+      const elDeg = Math.max(elevs[0], Math.min(elevs[elevs.length - 1], (elRad * 180) / Math.PI));
+
+      function lookupEl(el) {
+        const list = azByEl[el];
+        if (absAz <= list[0]) return table[el][list[0]];
+        if (absAz >= list[list.length - 1]) return table[el][list[list.length - 1]];
+        let hi = 1;
+        while (hi < list.length && list[hi] < absAz) hi++;
+        const loAz = list[hi - 1], hiAz = list[hi];
+        const w = (absAz - loAz) / Math.max(hiAz - loAz, 1e-6);
+        const [l0, r0] = table[el][loAz], [l1, r1] = table[el][hiAz];
+        const L = new Float32Array(taps), R = new Float32Array(taps);
+        for (let i = 0; i < taps; i++) {
+          L[i] = (1 - w) * l0[i] + w * l1[i];
+          R[i] = (1 - w) * r0[i] + w * r1[i];
+        }
+        return [L, R];
+      }
+
+      let hl, hr;
+      if (elDeg <= elevs[0]) [hl, hr] = lookupEl(elevs[0]);
+      else if (elDeg >= elevs[elevs.length - 1]) [hl, hr] = lookupEl(elevs[elevs.length - 1]);
+      else {
+        let hi = 1;
+        while (hi < elevs.length && elevs[hi] < elDeg) hi++;
+        const loEl = elevs[hi - 1], hiEl = elevs[hi];
+        const we = (elDeg - loEl) / Math.max(hiEl - loEl, 1e-6);
+        const [l0, r0] = lookupEl(loEl), [l1, r1] = lookupEl(hiEl);
+        hl = new Float32Array(taps); hr = new Float32Array(taps);
+        for (let i = 0; i < taps; i++) {
+          hl[i] = (1 - we) * l0[i] + we * l1[i];
+          hr[i] = (1 - we) * r0[i] + we * r1[i];
+        }
+      }
+      // MIT KEMAR convention: +az = Right (ch0=L, ch1=R); swap for -az (Left)
+      return azDeg < 0 ? [hr, hl] : [hl, hr];
+    }
+
+    // Fallback (Plan A): Brown & Duda (1998) exact 1st-order pole-zero spherical head diffraction + 5-tap pinna
+    function brownDudaHrir(azRad, elRad, fs = 48000, taps = 140) {
+      const c = 343.0, headR = 0.0875;
+      const az = Math.atan2(Math.sin(azRad), Math.cos(azRad));
+      const absAz = Math.abs(az);
+      const itdMag = absAz <= Math.PI / 2 ? (headR / c) * (absAz + Math.sin(absAz)) : (headR / c) * (Math.PI - absAz + Math.sin(absAz));
+      const itd = az >= 0 ? itdMag : -itdMag;
+      const dL = 22 + (itd > 0 ? itd * fs : 0);
+      const dR = 22 + (itd < 0 ? -itd * fs : 0);
+
+      function makeEar(delaySamp, thetaRad) {
+        // Windowed sinc impulse
+        const x = new Float64Array(taps);
+        let sum = 0;
+        for (let n = 0; n < taps; n++) {
+          const u = n - delaySamp;
+          const s = Math.abs(u) < 1e-9 ? 1.0 : Math.sin(Math.PI * u) / (Math.PI * u);
+          const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * n) / (taps - 1));
+          x[n] = s * w; sum += x[n];
+        }
+        if (Math.abs(sum) > 1e-9) for (let n = 0; n < taps; n++) x[n] /= sum;
+
+        // Brown & Duda (1998) 1st-order pole-zero head shadow filter
+        const alphaMin = 0.1, thetaMin = (150 * Math.PI) / 180;
+        const alpha = Math.max(alphaMin, Math.min(2.0, (1 + alphaMin / 2) + (1 - alphaMin / 2) * Math.cos((Math.min(thetaRad, Math.PI) / thetaMin) * Math.PI)));
+        const w0 = c / headR, cf = 2 * fs;
+        const b0 = (cf * alpha + w0) / (cf + w0), b1 = (w0 - cf * alpha) / (cf + w0), a1 = (w0 - cf) / (cf + w0);
+        const y = new Float64Array(taps);
+        for (let n = 0; n < taps; n++) {
+          y[n] = b0 * x[n] + (n > 0 ? b1 * x[n - 1] - a1 * y[n - 1] : 0);
+        }
+
+        // 5-tap Pinna echoes (Brown & Duda 1998)
+        const elN = Math.max(-1, Math.min(1, elRad / (Math.PI / 2)));
+        const echoes = [
+          [0.11 + 0.04 * elN, 0.30], [0.19 - 0.03 * Math.cos(az), -0.24],
+          [0.29 + 0.05 * elN, 0.16], [0.41 - 0.04 * elN, -0.12], [0.54, 0.08],
+        ];
+        const out = new Float32Array(taps);
+        for (let n = 0; n < taps; n++) out[n] = y[n];
+        for (const [dMs, amp] of echoes) {
+          const dIdx = Math.round((dMs / 1000) * fs);
+          for (let n = dIdx; n < taps; n++) out[n] += y[n - dIdx] * amp * 0.52;
+        }
+        return out;
+      }
+
+      const cosEl = Math.cos(elRad);
+      const dotR = Math.max(-1, Math.min(1, Math.sin(az) * cosEl));
+      return [makeEar(dL, Math.acos(-dotR)), makeEar(dR, Math.acos(dotR))];
+    }
+
+    // =========================================================================
+    // 2. Presets (Olive & Welti AES Standard: ZERO forced crossfeed / M/S gimmick)
+    // =========================================================================
     const APP3_TO_DF_FILTERS = [
       { type: "lowshelf",  freq: 82,    gain: -2.6, q: 0.71 },
       { type: "peaking",   freq: 170,   gain: -1.4, q: 1.15 },
@@ -307,8 +463,8 @@
     const HEADPHONE_MUSEUM = {
       hd800s: {
         name: "Sennheiser HD 800 S",
-        tag: "开放式声场怪兽",
-        desc: "超宽 M/S 声场扩展 + 2 kHz 纵深凹 + 5.6 kHz 解析峰 + 开放式空气光晕",
+        tag: "开放式声场参考",
+        desc: "纯频响迁移 (零 Crossfeed)：2 kHz 声场纵深凹 + 5.6 kHz 解析峰 + 飘逸高频延伸",
         filters: [
           { type: "lowshelf",  freq: 65,    gain: -1.6, q: 0.75 },
           { type: "peaking",   freq: 120,   gain: +1.0, q: 1.00 },
@@ -317,14 +473,13 @@
           { type: "peaking",   freq: 5600,  gain: +2.8, q: 3.00 },
           { type: "highshelf", freq: 10500, gain: +2.0, q: 0.75 },
         ],
-        widthBase: 1.34,
-        spaceMode: "open_wide",
+        spaceMode: "none",
         tubeDb: -120,
       },
       he90: {
         name: "Sennheiser HE 90 (大奥一代)",
         tag: "传奇静电 + 胆放",
-        desc: "开阔飘逸静电声场 + 温润丝滑中频 + HEV 90 电子管 -62 dB 偶次谐波",
+        desc: "温润丝滑中频 + 飘逸静电空气感 + HEV 90 电子管 -62 dB 偶次谐波",
         filters: [
           { type: "lowshelf",  freq: 75,    gain: +0.8, q: 0.72 },
           { type: "peaking",   freq: 240,   gain: +1.0, q: 1.05 },
@@ -333,14 +488,13 @@
           { type: "peaking",   freq: 6200,  gain: -0.8, q: 2.20 },
           { type: "highshelf", freq: 11000, gain: +2.4, q: 0.75 },
         ],
-        widthBase: 1.24,
-        spaceMode: "open_electrostat",
+        spaceMode: "none",
         tubeDb: -62,
       },
       he1: {
         name: "Sennheiser HE 1 (大奥二代)",
         tag: "终极参考旗舰",
-        desc: "20 Hz 平直极低频 + 全息开阔声场 + 贵气上中频 + -68 dB 微胆味",
+        desc: "20 Hz 平直极低频 + 贵气从容上中频 + -68 dB 极净电子管微暖",
         filters: [
           { type: "lowshelf",  freq: 90,    gain: +2.2, q: 0.71 },
           { type: "peaking",   freq: 210,   gain: +0.4, q: 1.10 },
@@ -348,14 +502,13 @@
           { type: "peaking",   freq: 4200,  gain: +0.7, q: 2.00 },
           { type: "highshelf", freq: 10000, gain: +2.0, q: 0.78 },
         ],
-        widthBase: 1.22,
-        spaceMode: "open_electrostat",
+        spaceMode: "none",
         tubeDb: -68,
       },
       sony_r10_bass_light: {
         name: "Sony MDR-R10 (少低频版)",
         tag: "动圈之王 · 榉木腔体",
-        desc: "空灵毒人中频 + 左右不对称榉木木碗厅堂微混响，立体脱头感极强",
+        desc: "空灵毒人中频 + 左右不对称榉木木碗微反射 (1.3–4.3 ms)",
         filters: [
           { type: "lowshelf",  freq: 80,   gain: -2.8, q: 0.75 },
           { type: "peaking",   freq: 180,  gain: +0.8, q: 1.10 },
@@ -364,14 +517,13 @@
           { type: "peaking",   freq: 4800, gain: -1.6, q: 2.10 },
           { type: "highshelf", freq: 9500, gain: +1.8, q: 0.85 },
         ],
-        widthBase: 1.18,
         spaceMode: "wood_cup",
-        tubeDb: -74,
+        tubeDb: -120,
       },
       sony_r10_bass_heavy: {
         name: "Sony MDR-R10 (多低频版)",
         tag: "后期版 · 丰润木味",
-        desc: "保留传奇榉木厅堂宽广中频光泽，同时补足温厚饱满的低频氛围",
+        desc: "保留传奇榉木厅堂中频光泽 + 丰润温厚低频 + 木碗微反射",
         filters: [
           { type: "lowshelf",  freq: 95,   gain: +2.4, q: 0.72 },
           { type: "peaking",   freq: 190,  gain: +1.3, q: 1.05 },
@@ -380,18 +532,14 @@
           { type: "peaking",   freq: 5000, gain: -1.4, q: 2.00 },
           { type: "highshelf", freq: 9800, gain: +1.8, q: 0.85 },
         ],
-        widthBase: 1.18,
         spaceMode: "wood_cup",
-        tubeDb: -72,
+        tubeDb: -120,
       },
       neutral_reference: {
         name: "AirPods Pro 3 纯净参考",
         tag: "B&K 5128 扩散场拉平",
-        desc: "保留原声完整立体声宽度，仅做干净中性频响校准",
-        filters: [
-          { type: "lowshelf",  freq: 105,  gain: +1.4, q: 0.71 },
-        ],
-        widthBase: 1.04,
+        desc: "100% 保留原生声场宽度，仅做干净中性频响校准",
+        filters: [{ type: "lowshelf", freq: 105, gain: +1.4, q: 0.71 }],
         spaceMode: "none",
         tubeDb: -120,
       },
@@ -478,10 +626,11 @@
       bypass: false,
       app3Comp: true,
       hpKey: "hd800s",
+      hrirEngine: "kemar", // "kemar" (Plan B) | "brown_duda" (Plan A Fallback)
       speakerKey: "genelec_8351b",
       treatmentKey: "pro_mastering_room",
       roomL: 5.4, roomW: 4.2, roomH: 2.9, headYaw: 0,
-      widthPct: 125,
+      widthPct: 100, // Default 100% pure native stereo width!
       cal6k: 0, cal8k: 0, cal10k: 0,
       sourceType: "demo",
       isPlaying: false,
@@ -489,13 +638,9 @@
     };
 
     let ctx = null, sourceBus = null, bypassGain = null, wetGain = null, masterGain = null, analyser = null;
-    // M/S Stereo Width Engine (shared post-stage so both Headphone & Studio have wide, airy separation)
     let msMidGain = null, msSideGain = null;
-    // Headphone Museum Chain
     let hpInputGain = null, hpEqNodes = [], hpSpaceConv = null, hpTubeShaper = null, hpDcBlocker = null;
-    // Studio 2x2 Matrix Convolver
     let stInputGain = null, stConvL = null, stConvR = null, stEqNodes = [];
-    // Sources
     let demoBuffer = null, demoSource = null, demoStartTime = 0, demoOffset = 0;
     let pinkBuffer = null, pinkSource = null, fileMediaNode = null;
     const fileAudioEl = document.getElementById("fileAudioEl");
@@ -513,11 +658,10 @@
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.78;
 
-      // Loudness-matched Bypass path (-3.2 dB so Bypass isn't unfairly louder than DSP)
       sourceBus.connect(bypassGain);
       bypassGain.connect(masterGain);
 
-      // --- 1. Headphone Museum Chain (NO mono-izing crossfeed!) ---
+      // Headphone Museum Chain (Pure FR + Optional Wood Cup IR + Tube Harmonics)
       hpInputGain = ctx.createGain();
       sourceBus.connect(hpInputGain);
       hpEqNodes = [];
@@ -527,15 +671,12 @@
         bq.type = "peaking"; bq.gain.value = 0;
         prev.connect(bq); hpEqNodes.push(bq); prev = bq;
       }
-      // Decorrelated stereo space / wood-cup micro-reflection convolver
       hpSpaceConv = ctx.createConvolver(); hpSpaceConv.normalize = false;
       hpTubeShaper = ctx.createWaveShaper(); hpTubeShaper.oversample = "2x";
       hpDcBlocker = ctx.createBiquadFilter(); hpDcBlocker.type = "highpass"; hpDcBlocker.frequency.value = 10;
-      prev.connect(hpSpaceConv);
-      hpSpaceConv.connect(hpTubeShaper);
-      hpTubeShaper.connect(hpDcBlocker);
+      prev.connect(hpSpaceConv); hpSpaceConv.connect(hpTubeShaper); hpTubeShaper.connect(hpDcBlocker);
 
-      // --- 2. True-Stereo 2x2 Virtual Studio Chain ---
+      // True-Stereo 2x2 Virtual Studio Chain
       stInputGain = ctx.createGain();
       sourceBus.connect(stInputGain);
       const stSplitter = ctx.createChannelSplitter(2);
@@ -565,7 +706,7 @@
         stPrev.connect(bq); stEqNodes.push(bq); stPrev = bq;
       }
 
-      // --- 3. Zero-Latency Mid/Side Stereo Stage Expander (keeps sub-bass <140Hz rock-solid) ---
+      // Optional M/S Width Stage (Default 100% = bit-exact passthrough!)
       const wetBus = ctx.createGain();
       hpDcBlocker.connect(wetBus);
       stPrev.connect(wetBus);
@@ -574,42 +715,27 @@
       const msMerge = ctx.createChannelMerger(2);
       wetBus.connect(msSplit);
 
-      // Mid = 0.5*L + 0.5*R
       const midSum = ctx.createGain();
       const lToMid = ctx.createGain(); lToMid.gain.value = 0.5;
       const rToMid = ctx.createGain(); rToMid.gain.value = 0.5;
       msSplit.connect(lToMid, 0); msSplit.connect(rToMid, 1);
       lToMid.connect(midSum); rToMid.connect(midSum);
-
       msMidGain = ctx.createGain(); msMidGain.gain.value = 1.0;
       midSum.connect(msMidGain);
 
-      // Side = 0.5*L - 0.5*R -> HPF 140Hz (keeps bass centered) -> msSideGain
       const sideSum = ctx.createGain();
       const lToSide = ctx.createGain(); lToSide.gain.value = 0.5;
       const rToSide = ctx.createGain(); rToSide.gain.value = -0.5;
       msSplit.connect(lToSide, 0); msSplit.connect(rToSide, 1);
       lToSide.connect(sideSum); rToSide.connect(sideSum);
-
-      const sideLowKeep = ctx.createBiquadFilter(); sideLowKeep.type = "lowpass"; sideLowKeep.frequency.value = 140;
-      const sideHighExp = ctx.createBiquadFilter(); sideHighExp.type = "highpass"; sideHighExp.frequency.value = 140;
-      msSideGain = ctx.createGain(); msSideGain.gain.value = 1.25;
-      sideSum.connect(sideLowKeep);
-      sideSum.connect(sideHighExp);
-      sideHighExp.connect(msSideGain);
-
-      const sideTotal = ctx.createGain();
-      sideLowKeep.connect(sideTotal);
-      msSideGain.connect(sideTotal);
+      msSideGain = ctx.createGain(); msSideGain.gain.value = 1.0;
+      sideSum.connect(msSideGain);
 
       const sideNeg = ctx.createGain(); sideNeg.gain.value = -1.0;
-      sideTotal.connect(sideNeg);
+      msSideGain.connect(sideNeg);
 
-      // Reconstruct: L = Mid + Side, R = Mid - Side
-      msMidGain.connect(msMerge, 0, 0);
-      sideTotal.connect(msMerge, 0, 0);
-      msMidGain.connect(msMerge, 0, 1);
-      sideNeg.connect(msMerge, 0, 1);
+      msMidGain.connect(msMerge, 0, 0); msSideGain.connect(msMerge, 0, 0);
+      msMidGain.connect(msMerge, 0, 1); sideNeg.connect(msMerge, 0, 1);
 
       msMerge.connect(wetGain);
       wetGain.connect(masterGain);
@@ -619,20 +745,15 @@
       demoBuffer = createMusicalDemoBuffer(ctx);
       pinkBuffer = createPinkNoiseBuffer(ctx);
       updateRoutingAndDSP(true);
-      document.getElementById("engineStatus").textContent = `运行中 · ${Math.round(ctx.sampleRate / 1000)} kHz`;
     }
 
-    // Build decorrelated stereo space / wood-cup micro-reflection IR (NEVER collapses stereo!)
     function buildHeadphoneSpaceBuffer(audioCtx, spaceMode) {
       const fs = audioCtx.sampleRate;
-      const len = spaceMode === "none" ? 64 : 2048;
+      const len = spaceMode === "none" ? 64 : 1024;
       const buf = audioCtx.createBuffer(2, len, fs);
-      const irL = buf.getChannelData(0);
-      const irR = buf.getChannelData(1);
-      irL[0] = 1.0;
-      irR[0] = 1.0;
-
-      if (spaceMode === "none") return buf;
+      const irL = buf.getChannelData(0), irR = buf.getChannelData(1);
+      irL[0] = 1.0; irR[0] = 1.0;
+      if (spaceMode !== "wood_cup") return buf;
 
       function addTap(arr, delayMs, gain, lpHz) {
         const idx = Math.round((delayMs / 1000) * fs);
@@ -640,36 +761,12 @@
         const p = Math.exp(-1 / (fs / (2 * Math.PI * lpHz)));
         let norm = 0;
         for (let k = 0; k < 20; k++) norm += (1 - p) * Math.pow(p, k);
-        for (let k = 0; k < 20 && idx + k < len; k++) {
-          arr[idx + k] += gain * (((1 - p) * Math.pow(p, k)) / norm);
-        }
+        for (let k = 0; k < 20 && idx + k < len; k++) arr[idx + k] += gain * (((1 - p) * Math.pow(p, k)) / norm);
       }
-
-      if (spaceMode === "open_wide") {
-        // HD 800 S: ultra-subtle decorrelated open-back air halo (asymmetric L/R delays = wide externalization)
-        addTap(irL, 7.2,  +0.045, 5200);
-        addTap(irR, 8.9,  -0.045, 5000);
-        addTap(irL, 14.5, -0.030, 3800);
-        addTap(irR, 16.8, +0.030, 3600);
-        addTap(irL, 23.0, +0.018, 2800);
-        addTap(irR, 26.2, -0.018, 2700);
-      } else if (spaceMode === "open_electrostat") {
-        // HE 90 / HE 1: delicate electrostatic open-baffle air halo
-        addTap(irL, 6.4,  +0.035, 6500);
-        addTap(irR, 7.8,  -0.035, 6200);
-        addTap(irL, 12.8, -0.022, 4800);
-        addTap(irR, 15.1, +0.022, 4600);
-      } else if (spaceMode === "wood_cup") {
-        // Sony MDR-R10: asymmetric Zelkova wood-cup early reflections (1.3-4.2ms + subtle hall bloom)
-        addTap(irL, 1.35, +0.095, 2600);
-        addTap(irR, 1.58, +0.095, 2500);
-        addTap(irL, 2.55, -0.065, 2100);
-        addTap(irR, 2.85, -0.065, 2000);
-        addTap(irL, 3.95, +0.045, 1700);
-        addTap(irR, 4.30, +0.045, 1650);
-        addTap(irL, 11.2, +0.032, 3200);
-        addTap(irR, 13.4, -0.032, 3100);
-      }
+      // Asymmetric Zelkova wooden cup micro-reflections (Sony MDR-R10)
+      addTap(irL, 1.35, +0.085, 2600); addTap(irR, 1.56, +0.085, 2500);
+      addTap(irL, 2.50, -0.058, 2100); addTap(irR, 2.82, -0.058, 2000);
+      addTap(irL, 3.90, +0.040, 1700); addTap(irR, 4.28, +0.040, 1650);
       return buf;
     }
 
@@ -689,15 +786,9 @@
           const lt = (i - i0) / fs;
           const env = Math.min(lt / 0.025, 1.0) * Math.exp(-lt * 0.72);
           for (let k = 0; k < notes.length; k++) {
-            const f = notes[k];
-            const pan = -0.82 + 1.64 * (k / (notes.length - 1));
-            const v = (
-              0.68 * Math.sin(2 * Math.PI * f * lt) +
-              0.22 * Math.sin(4 * Math.PI * f * lt) * Math.exp(-lt * 1.4) +
-              0.08 * Math.sin(6 * Math.PI * f * lt) * Math.exp(-lt * 2.6)
-            ) * env * 0.14;
-            L[i] += v * Math.sqrt(0.5 * (1 - pan));
-            R[i] += v * Math.sqrt(0.5 * (1 + pan));
+            const f = notes[k], pan = -0.85 + 1.70 * (k / (notes.length - 1));
+            const v = (0.68 * Math.sin(2*Math.PI*f*lt) + 0.22 * Math.sin(4*Math.PI*f*lt)*Math.exp(-lt*1.4) + 0.08 * Math.sin(6*Math.PI*f*lt)*Math.exp(-lt*2.6)) * env * 0.14;
+            L[i] += v * Math.sqrt(0.5 * (1 - pan)); R[i] += v * Math.sqrt(0.5 * (1 + pan));
           }
         }
       }
@@ -706,23 +797,18 @@
       for (let beat = 0; beat < 16; beat++) {
         const bIdx = Math.floor(beat * 0.5 * fs);
         if (beat % 2 === 0) {
-          let phase = 0;
-          const kLen = Math.floor(0.18 * fs);
+          let phase = 0; const kLen = Math.floor(0.18 * fs);
           for (let j = 0; j < kLen && bIdx + j < n; j++) {
-            const kt = j / fs;
-            phase += (2 * Math.PI * (46 + 98 * Math.exp(-kt * 28))) / fs;
+            const kt = j / fs; phase += (2 * Math.PI * (46 + 98 * Math.exp(-kt * 28))) / fs;
             const kick = Math.sin(phase) * Math.exp(-kt * 15) * 0.34;
             L[bIdx + j] += kick; R[bIdx + j] += kick;
           }
         }
-        const hLen = Math.floor(0.055 * fs);
-        let prevN = 0;
-        const lP = beat % 2 === 0 ? 0.92 : 0.15, rP = beat % 2 === 0 ? 0.15 : 0.92;
+        const hLen = Math.floor(0.055 * fs); let prevN = 0;
+        const lP = beat % 2 === 0 ? 0.92 : 0.14, rP = beat % 2 === 0 ? 0.14 : 0.92;
         for (let j = 0; j < hLen && bIdx + j < n; j++) {
-          const cur = rand();
-          const hp = (cur - prevN) * 0.5 * Math.exp(-(j / fs) * 55) * 0.14;
-          prevN = cur;
-          L[bIdx + j] += hp * lP; R[bIdx + j] += hp * rP;
+          const cur = rand(), hp = (cur - prevN) * 0.5 * Math.exp(-(j / fs) * 55) * 0.14;
+          prevN = cur; L[bIdx + j] += hp * lP; R[bIdx + j] += hp * rP;
         }
       }
       return buf;
@@ -732,15 +818,12 @@
       const fs = audioCtx.sampleRate, n = fs * 4;
       const buf = audioCtx.createBuffer(2, n, fs);
       for (let ch = 0; ch < 2; ch++) {
-        const out = buf.getChannelData(ch);
-        let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+        const out = buf.getChannelData(ch); let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
         for (let i = 0; i < n; i++) {
           const w = Math.random() * 2 - 1;
-          b0 = 0.99886*b0 + w*0.0555179; b1 = 0.99332*b1 + w*0.0750759;
-          b2 = 0.96900*b2 + w*0.1538520; b3 = 0.86650*b3 + w*0.3104856;
-          b4 = 0.55000*b4 + w*0.5329522; b5 = -0.7616*b5 - w*0.0168980;
-          out[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362) * 0.045;
-          b6 = w*0.115926;
+          b0 = 0.99886*b0+w*0.0555179; b1 = 0.99332*b1+w*0.0750759; b2 = 0.96900*b2+w*0.1538520;
+          b3 = 0.86650*b3+w*0.3104856; b4 = 0.55000*b4+w*0.5329522; b5 = -0.7616*b5-w*0.0168980;
+          out[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362) * 0.045; b6 = w*0.115926;
         }
       }
       return buf;
@@ -763,50 +846,34 @@
     }
 
     function biquadMagDbAt(flt, f, fs = 48000) {
-      const f0 = Math.min(Math.max(flt.freq, 10), fs * 0.49);
-      const q = Math.max(flt.q || 0.707, 0.1);
-      const w0 = (2 * Math.PI * f0) / fs;
-      const cosW0 = Math.cos(w0), sinW0 = Math.sin(w0);
-      const A = Math.pow(10, (flt.gain || 0) / 40);
-      const alpha = sinW0 / (2 * q);
+      const f0 = Math.min(Math.max(flt.freq, 10), fs * 0.49), q = Math.max(flt.q || 0.707, 0.1);
+      const w0 = (2 * Math.PI * f0) / fs, cosW0 = Math.cos(w0), sinW0 = Math.sin(w0);
+      const A = Math.pow(10, (flt.gain || 0) / 40), alpha = sinW0 / (2 * q);
       let b0, b1, b2, a0, a1, a2;
       if (flt.type === "peaking") {
-        b0 = 1 + alpha * A; b1 = -2 * cosW0; b2 = 1 - alpha * A;
-        a0 = 1 + alpha / A; a1 = -2 * cosW0; a2 = 1 - alpha / A;
+        b0=1+alpha*A; b1=-2*cosW0; b2=1-alpha*A; a0=1+alpha/A; a1=-2*cosW0; a2=1-alpha/A;
       } else if (flt.type === "lowshelf") {
-        const tsaa = 2 * Math.sqrt(A) * alpha;
-        b0 = A * ((A + 1) - (A - 1) * cosW0 + tsaa);
-        b1 = 2 * A * ((A - 1) - (A + 1) * cosW0);
-        b2 = A * ((A + 1) - (A - 1) * cosW0 - tsaa);
-        a0 = (A + 1) + (A - 1) * cosW0 + tsaa;
-        a1 = -2 * ((A - 1) + (A + 1) * cosW0);
-        a2 = (A + 1) + (A - 1) * cosW0 - tsaa;
+        const t=2*Math.sqrt(A)*alpha;
+        b0=A*((A+1)-(A-1)*cosW0+t); b1=2*A*((A-1)-(A+1)*cosW0); b2=A*((A+1)-(A-1)*cosW0-t);
+        a0=(A+1)+(A-1)*cosW0+t; a1=-2*((A-1)+(A+1)*cosW0); a2=(A+1)+(A-1)*cosW0-t;
       } else if (flt.type === "highshelf") {
-        const tsaa = 2 * Math.sqrt(A) * alpha;
-        b0 = A * ((A + 1) + (A - 1) * cosW0 + tsaa);
-        b1 = -2 * A * ((A - 1) + (A + 1) * cosW0);
-        b2 = A * ((A + 1) + (A - 1) * cosW0 - tsaa);
-        a0 = (A + 1) - (A - 1) * cosW0 + tsaa;
-        a1 = 2 * ((A - 1) - (A + 1) * cosW0);
-        a2 = (A + 1) - (A - 1) * cosW0 - tsaa;
+        const t=2*Math.sqrt(A)*alpha;
+        b0=A*((A+1)+(A-1)*cosW0+t); b1=-2*A*((A-1)+(A+1)*cosW0); b2=A*((A+1)+(A-1)*cosW0-t);
+        a0=(A+1)-(A-1)*cosW0+t; a1=2*((A-1)-(A+1)*cosW0); a2=(A+1)-(A-1)*cosW0-t;
       } else if (flt.type === "highpass") {
-        b0 = (1 + cosW0) / 2; b1 = -(1 + cosW0); b2 = (1 + cosW0) / 2;
-        a0 = 1 + alpha; a1 = -2 * cosW0; a2 = 1 - alpha;
+        b0=(1+cosW0)/2; b1=-(1+cosW0); b2=(1+cosW0)/2; a0=1+alpha; a1=-2*cosW0; a2=1-alpha;
       } else return 0;
-      b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
-      const w = (2 * Math.PI * f) / fs;
-      const cw = Math.cos(w), sw = Math.sin(w), c2w = Math.cos(2 * w), s2w = Math.sin(2 * w);
-      const nr = b0 + b1 * cw + b2 * c2w, ni = -b1 * sw - b2 * s2w;
-      const dr = 1 + a1 * cw + a2 * c2w, di = -a1 * sw - a2 * s2w;
-      return 10 * Math.log10(Math.max((nr*nr + ni*ni) / Math.max(dr*dr + di*di, 1e-18), 1e-18));
+      b0/=a0; b1/=a0; b2/=a0; a1/=a0; a2/=a0;
+      const w=(2*Math.PI*f)/fs, cw=Math.cos(w), sw=Math.sin(w), c2w=Math.cos(2*w), s2w=Math.sin(2*w);
+      const nr=b0+b1*cw+b2*c2w, ni=-b1*sw-b2*s2w, dr=1+a1*cw+a2*c2w, di=-a1*sw-a2*s2w;
+      return 10 * Math.log10(Math.max((nr*nr+ni*ni)/Math.max(dr*dr+di*di,1e-18),1e-18));
     }
 
     function computePreampDb(filters) {
       let maxDb = 0;
       for (let i = 0; i < 160; i++) {
         const f = 20 * Math.pow(1000, i / 159);
-        let sum = 0;
-        for (const flt of filters) sum += biquadMagDbAt(flt, f);
+        let sum = 0; for (const flt of filters) sum += biquadMagDbAt(flt, f);
         if (sum > maxDb) maxDb = sum;
       }
       return -Math.round((maxDb + 0.5) * 100) / 100;
@@ -823,50 +890,55 @@
     }
 
     function computeEyringRT60(L, W, H, tr) {
-      const V = L * W * H;
-      const areas = [W * H, W * H, L * H, L * H, L * W, L * W];
-      const S = areas.reduce((a, b) => a + b, 0);
+      const V = L * W * H, areas = [W*H, W*H, L*H, L*H, L*W, L*W], S = areas.reduce((a,b)=>a+b, 0);
       const walls = [tr.front, tr.back, tr.left, tr.right, tr.floor, tr.ceiling];
       const airM = [0.0001, 0.0003, 0.0006, 0.0012, 0.0025, 0.0070, 0.0220];
       return Array.from({ length: 7 }, (_, b) => {
-        let aBar = 0;
-        for (let w = 0; w < 6; w++) aBar += areas[w] * walls[w][b];
+        let aBar = 0; for (let w = 0; w < 6; w++) aBar += areas[w] * walls[w][b];
         aBar = Math.min(Math.max(aBar / S, 0.02), 0.95);
         return (0.161 * V) / Math.max(-S * Math.log(1 - aBar) + 4 * airM[b] * V, 1e-6);
       });
     }
 
-    // Wide-Stage Virtual Studio BRIR: strong realistic head-shadow ILD so L & R stay wide and externalized!
+    // =========================================================================
+    // 3. Paper-Grade Virtual Studio BRIR Generator
+    //    - Primary (Plan B): Real Measured MIT KEMAR Diffuse-Field HRIRs
+    //    - Fallback (Plan A): Brown & Duda (1998) Pole-Zero + 5-Tap Pinna Model
+    //    - Externalization: Li et al. (2018) / PMC13451706 Contralateral Early-Reflection IACC Balance
+    // =========================================================================
     function generateStudioBrirJS(fs = 48000) {
       const L = state.roomL, W = state.roomW, H = state.roomH;
       const tr = TREATMENTS[state.treatmentKey], spk = SPEAKERS[state.speakerKey];
       const rt60 = computeEyringRT60(L, W, H, tr);
       const irLen = Math.round(Math.min(Math.max(Math.max(...rt60) * 1.35 + 0.10, 0.35), 1.25) * fs);
       const earZ = Math.min(1.22, H * 0.45);
-      const lis = [W * 0.5, L * 0.60, earZ];
-      // Wide mastering monitor spread (~±38 deg) for spacious stereo separation on headphones
-      const tri = Math.min(W * 0.64, L * 0.46, 2.75);
-      const spkY = Math.max(0.55, lis[1] - tri * 0.68);
-      const spkL = [Math.max(0.35, W * 0.5 - tri * 0.55), spkY, earZ];
-      const spkR = [Math.min(W - 0.35, W * 0.5 + tri * 0.55), spkY, earZ];
-      const yawRad = (state.headYaw * Math.PI) / 180, c = 343.0, headR = 0.0875, orderMax = 3;
+      const lis = [W * 0.5, L * 0.62, earZ];
+      // Classic +/-35 deg studio sweet-spot geometry
+      const tri = Math.min(W * 0.54, L * 0.40, 2.35);
+      const spkY = Math.max(0.55, lis[1] - tri * 0.78);
+      const spkL = [Math.max(0.35, W * 0.5 - tri * 0.52), spkY, earZ];
+      const spkR = [Math.min(W - 0.35, W * 0.5 + tri * 0.52), spkY, earZ];
+      const yawRad = (state.headYaw * Math.PI) / 180, c = 343.0, orderMax = 3;
+      const useKemar = state.hrirEngine === "kemar" && kemarBank !== null;
 
-      function addTap(arr, exactDelay, amp, lpfHz) {
+      function injectHrir(dest, hrir, exactDelay, gain, lpfHz) {
         const idx0 = Math.floor(exactDelay);
-        if (idx0 < 0 || idx0 >= irLen - 16) return;
         const frac = exactDelay - idx0;
-        const p = Math.exp(-1 / (fs / (2 * Math.PI * Math.max(500, Math.min(lpfHz, fs * 0.45)))));
-        let norm = 0;
-        const kern = new Float64Array(12);
-        for (let k = 0; k < 12; k++) { kern[k] = (1 - p) * Math.pow(p, k); norm += kern[k]; }
-        for (let k = 0; k < 12; k++) {
-          const v = (amp * kern[k]) / norm;
-          arr[idx0 + k] += v * (1 - frac);
-          arr[idx0 + k + 1] += v * frac;
+        const nTaps = hrir.length;
+        if (idx0 < 0 || idx0 + nTaps + 2 >= irLen) return;
+        // Apply 1-pole wall/off-axis absorption filter directly to the HRIR taps
+        const useLp = lpfHz < fs * 0.42;
+        const p = useLp ? Math.exp(-1 / (fs / (2 * Math.PI * Math.max(600, lpfHz)))) : 0;
+        let stateLp = 0;
+        for (let k = 0; k < nTaps; k++) {
+          let v = hrir[k] * gain;
+          if (useLp) { stateLp = (1 - p) * v + p * stateLp; v = stateLp; }
+          dest[idx0 + k] += v * (1 - frac);
+          dest[idx0 + k + 1] += v * frac;
         }
       }
 
-      function renderOne(spkPos, seedInit) {
+      function renderOne(spkPos, isLeftSpk, seedInit) {
         const earL = new Float64Array(irLen), earR = new Float64Array(irLen);
         const dDist = Math.hypot(spkPos[0] - lis[0], spkPos[1] - lis[1], spkPos[2] - lis[2]);
         const tRef = dDist / c;
@@ -875,6 +947,7 @@
           l: (tr.left[2]+tr.left[3]+tr.left[4])/3, r: (tr.right[2]+tr.right[3]+tr.right[4])/3,
           fl: (tr.floor[2]+tr.floor[3]+tr.floor[4])/3, ce: (tr.ceiling[2]+tr.ceiling[3]+tr.ceiling[4])/3,
         };
+
         for (let ix = -orderMax; ix <= orderMax; ix++) {
           for (let iy = -orderMax; iy <= orderMax; iy++) {
             for (let iz = -orderMax; iz <= orderMax; iz++) {
@@ -889,45 +962,44 @@
               const delayS = dist / c - tRef + 0.002;
               if (delayS < 0) continue;
 
-              const az = Math.atan2(vx, -vy) - yawRad;
-              const absAz = Math.abs(Math.atan2(Math.sin(az), Math.cos(az)));
-              const itdMag = absAz <= Math.PI / 2 ? (headR/c)*(absAz+Math.sin(absAz)) : (headR/c)*(Math.PI-absAz+Math.sin(absAz));
-              const itd = Math.sin(az) >= 0 ? itdMag : -itdMag;
-              const dl = itd > 0 ? itd : 0, dr = itd < 0 ? -itd : 0;
+              const dx = vx, dy = -vy, dz = vz;
+              const az = Math.atan2(dx, dy) - yawRad; // 0=front, +right, -left
+              const el = Math.atan2(dz, Math.max(Math.hypot(dx, dy), 1e-6));
 
-              // Strong realistic head-shadow ILD (-12 dB contralateral, +2 dB ipsilateral)
-              // Prevents L/R from collapsing into mono center!
-              const sinAz = Math.sin(az), cosAz = Math.cos(az), fbDb = -3.2 * Math.max(0, -cosAz);
-              const gl = Math.pow(10, (-12.5 * Math.max(0, sinAz) + 2.2 * Math.max(0, -sinAz) + fbDb) / 20);
-              const gr = Math.pow(10, (-12.5 * Math.max(0, -sinAz) + 2.2 * Math.max(0, sinAz) + fbDb) / 20);
-              const lpfL = sinAz > 0 ? Math.max(1800, 14000 * (1 - 0.82 * sinAz)) : 17500;
-              const lpfR = sinAz < 0 ? Math.max(1800, 14000 * (1 + 0.82 * sinAz)) : 17500;
+              const [hl, hr] = useKemar ? lookupKemarHrir(az, el) : brownDudaHrir(az, el, fs, 140);
 
-              let gain = dDist / dist, wallCut = 18000;
+              let gain = dDist / dist, wallCut = 22000;
               if (ord > 0) {
                 const hf = Math.floor(Math.abs(iy)/2) + (iy < 0 && Math.abs(iy)%2===1 ? 1 : 0);
                 const hb = Math.abs(iy) - hf;
-                const hl = Math.floor(Math.abs(ix)/2) + (ix < 0 && Math.abs(ix)%2===1 ? 1 : 0);
-                const hr = Math.abs(ix) - hl;
+                const hlW = Math.floor(Math.abs(ix)/2) + (ix < 0 && Math.abs(ix)%2===1 ? 1 : 0);
+                const hrW = Math.abs(ix) - hlW;
                 const hfl = Math.floor(Math.abs(iz)/2) + (iz < 0 && Math.abs(iz)%2===1 ? 1 : 0);
                 const hce = Math.abs(iz) - hfl;
                 gain *= Math.pow(Math.sqrt(1-wm.f),hf)*Math.pow(Math.sqrt(1-wm.b),hb)
-                      * Math.pow(Math.sqrt(1-wm.l),hl)*Math.pow(Math.sqrt(1-wm.r),hr)
+                      * Math.pow(Math.sqrt(1-wm.l),hlW)*Math.pow(Math.sqrt(1-wm.r),hrW)
                       * Math.pow(Math.sqrt(1-wm.fl),hfl)*Math.pow(Math.sqrt(1-wm.ce),hce)
-                      * Math.pow(1-0.16*tr.diffusion, ord);
-                wallCut = Math.min(spk.offAxisCutoff, 15000*Math.pow(0.76, ord));
+                      * Math.pow(1-0.14*tr.diffusion, ord);
+                wallCut = Math.min(spk.offAxisCutoff, 14500 * Math.pow(0.78, ord));
               }
+
+              // Li et al. (2018) / PMC13451706: gently reinforce contralateral 1st-order early reflections
+              // to lower frontal IACC and strengthen out-of-head externalization without muddying direct sound!
+              const contraBoostL = (ord === 1 && !isLeftSpk) ? 1.25 : 1.0;
+              const contraBoostR = (ord === 1 && isLeftSpk) ? 1.25 : 1.0;
               const sign = ord % 2 === 1 ? -1 : 1;
-              addTap(earL, (delayS+dl)*fs, sign*gain*gl, Math.min(wallCut, lpfL));
-              addTap(earR, (delayS+dr)*fs, sign*gain*gr, Math.min(wallCut, lpfR));
+
+              injectHrir(earL, hl, delayS * fs, sign * gain * contraBoostL, wallCut);
+              injectHrir(earR, hr, delayS * fs, sign * gain * contraBoostR, wallCut);
             }
           }
         }
 
+        // Direct L2 energy (first 2048 samples) for accurate DRR late diffuse tail scaling
         let dirE = 0;
         for (let i = 0; i < Math.min(2048, irLen); i++) dirE += earL[i]*earL[i] + earR[i]*earR[i];
         dirE = Math.sqrt(0.5 * dirE) + 1e-12;
-        const tailTargetE = dirE * Math.min(Math.max(0.24 * Math.sqrt(rt60[3] / 0.22), 0.10), 0.55);
+        const tailTargetE = dirE * Math.min(Math.max(0.24 * Math.sqrt(rt60[3] / 0.22), 0.10), 0.52);
 
         let s = seedInit >>> 0;
         const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s / 4294967296) * 2 - 1; };
@@ -949,11 +1021,12 @@
         return [earL, earR];
       }
 
-      const [ll, lr] = renderOne(spkL, 42);
-      const [rl, rr] = renderOne(spkR, 142);
+      const [ll, lr] = renderOne(spkL, true, 42);
+      const [rl, rr] = renderOne(spkR, false, 142);
+
       let eL = 0, eR = 0;
       for (let i = 0; i < irLen; i++) { eL += ll[i]*ll[i]+rl[i]*rl[i]; eR += lr[i]*lr[i]+rr[i]*rr[i]; }
-      const norm = 0.88 / Math.max(0.5 * (Math.sqrt(eL) + Math.sqrt(eR)), 1e-9);
+      const norm = 0.86 / Math.max(0.5 * (Math.sqrt(eL) + Math.sqrt(eR)), 1e-9);
       const fadeN = Math.min(Math.floor(0.02 * fs), Math.floor(irLen / 10));
       const fLL = new Float32Array(irLen), fLR = new Float32Array(irLen), fRL = new Float32Array(irLen), fRR = new Float32Array(irLen);
       for (let i = 0; i < irLen; i++) {
@@ -987,15 +1060,10 @@
       document.getElementById("preampReadout").textContent = `Preamp: ${preampDb.toFixed(2)} dB`;
 
       const hp = HEADPHONE_MUSEUM[state.hpKey];
-      const userWidthScale = state.widthPct / 100;
-      const effectiveWidth = state.mode === "headphone" ? hp.widthBase * (userWidthScale / 1.25) : userWidthScale;
-
+      const widthRatio = state.widthPct / 100;
       document.getElementById("hpBadge").textContent = hp.name;
-      document.getElementById("hpInfoCrossfeed").textContent = `M/S ${Math.round(effectiveWidth * 100)}%`;
-      document.getElementById("hpInfoCup").textContent =
-        hp.spaceMode === "wood_cup" ? "榉木不对称 1.3–4.3ms" :
-        hp.spaceMode === "open_wide" ? "开放式大耳空气光晕" :
-        hp.spaceMode === "open_electrostat" ? "静电开放式空间光晕" : "关闭 (纯净直通)";
+      document.getElementById("hpInfoCrossfeed").textContent = state.widthPct === 100 ? "原生 100% (零 Crossfeed)" : `M/S ${state.widthPct}%`;
+      document.getElementById("hpInfoCup").textContent = hp.spaceMode === "wood_cup" ? "榉木不对称 1.3–4.3ms" : "无 (纯净频响迁移)";
       document.getElementById("hpInfoTube").textContent = hp.tubeDb > -110 ? `2次谐波 ${hp.tubeDb} dB` : "无";
 
       const tr = TREATMENTS[state.treatmentKey];
@@ -1010,15 +1078,14 @@
       if (ctx) {
         const now = ctx.currentTime;
         const preampLin = Math.pow(10, preampDb / 20);
-        // Loudness-matched Bypass so A/B comparison is 100% fair!
         const bypassMatchLin = Math.pow(10, Math.min(preampDb, -2.5) / 20);
         bypassGain.gain.setTargetAtTime(state.bypass ? bypassMatchLin : 0.0, now, 0.015);
         wetGain.gain.setTargetAtTime(state.bypass ? 0.0 : 1.0, now, 0.015);
 
-        // Apply M/S Stage Width (keep total energy balanced)
-        const midGain = 1.0 / Math.sqrt(0.5 + 0.5 * effectiveWidth * effectiveWidth);
+        // When widthPct == 100, midGain = 1.0 and sideGain = 1.0 -> bit-exact passthrough!
+        const midGain = 1.0 / Math.sqrt(0.5 + 0.5 * widthRatio * widthRatio);
         msMidGain.gain.setTargetAtTime(midGain, now, 0.015);
-        msSideGain.gain.setTargetAtTime(effectiveWidth * midGain, now, 0.015);
+        msSideGain.gain.setTargetAtTime(widthRatio * midGain, now, 0.015);
 
         if (state.mode === "headphone") {
           hpInputGain.gain.setTargetAtTime(preampLin, now, 0.015);
@@ -1056,21 +1123,15 @@
       if (ctx.state === "suspended") ctx.resume();
       stopAllSources();
       if (state.sourceType === "demo") {
-        demoSource = ctx.createBufferSource();
-        demoSource.buffer = demoBuffer; demoSource.loop = true;
-        demoSource.connect(sourceBus);
-        demoSource.start(0, demoOffset % demoBuffer.duration);
-        demoStartTime = ctx.currentTime - (demoOffset % demoBuffer.duration);
-        state.isPlaying = true;
+        demoSource = ctx.createBufferSource(); demoSource.buffer = demoBuffer; demoSource.loop = true;
+        demoSource.connect(sourceBus); demoSource.start(0, demoOffset % demoBuffer.duration);
+        demoStartTime = ctx.currentTime - (demoOffset % demoBuffer.duration); state.isPlaying = true;
       } else if (state.sourceType === "pink") {
-        pinkSource = ctx.createBufferSource();
-        pinkSource.buffer = pinkBuffer; pinkSource.loop = true;
-        pinkSource.connect(sourceBus); pinkSource.start(0);
-        state.isPlaying = true;
+        pinkSource = ctx.createBufferSource(); pinkSource.buffer = pinkBuffer; pinkSource.loop = true;
+        pinkSource.connect(sourceBus); pinkSource.start(0); state.isPlaying = true;
       } else if (state.sourceType === "file") {
         if (!fileMediaNode) { fileMediaNode = ctx.createMediaElementSource(fileAudioEl); fileMediaNode.connect(sourceBus); }
-        fileAudioEl.play();
-        state.isPlaying = true;
+        fileAudioEl.play(); state.isPlaying = true;
       }
       updatePlayButton();
     }
@@ -1089,10 +1150,8 @@
     }
 
     function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click(); a.remove();
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
@@ -1132,26 +1191,18 @@
     function getThemeColors() {
       const cs = getComputedStyle(document.documentElement);
       return {
-        fg: cs.getPropertyValue("--fg").trim(),
-        muted: cs.getPropertyValue("--muted").trim(),
-        border: cs.getPropertyValue("--border").trim(),
-        chart1: cs.getPropertyValue("--chart1").trim(),
-        chart2: cs.getPropertyValue("--chart2").trim(),
-        chart3: cs.getPropertyValue("--chart3").trim(),
+        fg: cs.getPropertyValue("--fg").trim(), muted: cs.getPropertyValue("--muted").trim(),
+        border: cs.getPropertyValue("--border").trim(), chart1: cs.getPropertyValue("--chart1").trim(),
+        chart2: cs.getPropertyValue("--chart2").trim(), chart3: cs.getPropertyValue("--chart3").trim(),
       };
     }
 
     function drawFRCanvas() {
-      const canvas = document.getElementById("frCanvas");
-      const dpr = window.devicePixelRatio || 1;
+      const canvas = document.getElementById("frCanvas"), dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth || 320, h = canvas.clientHeight || 200;
-      if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
-        canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
-      }
-      const g = canvas.getContext("2d");
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-      const col = getThemeColors();
-      const padL = 34, padR = 12, padT = 14, padB = 22, pw = w - padL - padR, ph = h - padT - padB;
+      if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) { canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr); }
+      const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      const col = getThemeColors(), padL = 34, padR = 12, padT = 14, padB = 22, pw = w - padL - padR, ph = h - padT - padB;
       const xOfF = (f) => padL + (Math.log10(f / 20) / Math.log10(1000)) * pw;
       const yOfDb = (db) => padT + ((12 - db) / 24) * ph;
 
@@ -1165,13 +1216,10 @@
         if ([20, 100, 1000, 5000, 20000].includes(f)) g.fillText(f >= 1000 ? `${f/1000}k` : `${f}`, x - 8, h - 6);
       }
       if (analyser && state.isPlaying) {
-        const bins = new Uint8Array(analyser.frequencyBinCount);
-        analyser.getByteFrequencyData(bins);
-        g.beginPath();
-        const nyq = ctx.sampleRate / 2;
+        const bins = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(bins);
+        g.beginPath(); const nyq = ctx.sampleRate / 2;
         for (let i = 1; i < bins.length; i++) {
-          const f = (i / bins.length) * nyq;
-          if (f < 20 || f > 20000) continue;
+          const f = (i / bins.length) * nyq; if (f < 20 || f > 20000) continue;
           const x = xOfF(f), y = h - padB - (bins[i] / 255) * ph * 0.85;
           if (i === 1) g.moveTo(x, y); else g.lineTo(x, y);
         }
@@ -1182,8 +1230,7 @@
       g.beginPath();
       for (let i = 0; i <= 180; i++) {
         const f = 20 * Math.pow(1000, i / 180);
-        let db = 0;
-        for (const flt of filters) db += biquadMagDbAt(flt, f);
+        let db = 0; for (const flt of filters) db += biquadMagDbAt(flt, f);
         db = Math.max(-12, Math.min(12, db));
         const x = xOfF(f), y = yOfDb(db);
         if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
@@ -1192,21 +1239,16 @@
     }
 
     function drawRoomCanvas() {
-      const canvas = document.getElementById("roomCanvas");
-      const dpr = window.devicePixelRatio || 1;
+      const canvas = document.getElementById("roomCanvas"), dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth || 320, h = canvas.clientHeight || 220;
-      if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
-        canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
-      }
-      const g = canvas.getContext("2d");
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) { canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr); }
+      const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
       const col = getThemeColors();
 
       if (state.mode === "headphone") {
         const cx = w / 2, cy = h / 2 + 16, hp = HEADPHONE_MUSEUM[state.hpKey];
-        const effW = hp.widthBase * (state.widthPct / 125);
-        const stageR = Math.min(w, h) * Math.min(0.46, 0.24 * effW);
-        g.beginPath(); g.arc(cx, cy, stageR, Math.PI * 1.05, Math.PI * 1.95);
+        const stageR = Math.min(w, h) * Math.min(0.45, 0.30 * (state.widthPct / 100));
+        g.beginPath(); g.arc(cx, cy, stageR, Math.PI * 1.08, Math.PI * 1.92);
         g.strokeStyle = col.chart1; g.lineWidth = 2.5; g.stroke();
         if (hp.spaceMode === "wood_cup") {
           g.beginPath(); g.arc(cx, cy, stageR * 0.72, 0, Math.PI * 2);
@@ -1214,13 +1256,12 @@
         }
         g.beginPath(); g.arc(cx, cy, 18, 0, Math.PI * 2);
         g.fillStyle = col.border; g.fill(); g.strokeStyle = col.fg; g.lineWidth = 1.5; g.stroke();
-        g.beginPath(); g.moveTo(cx - 5, cy - 17); g.lineTo(cx, cy - 25); g.lineTo(cx + 5, cy - 17);
-        g.fillStyle = col.fg; g.fill();
+        g.beginPath(); g.moveTo(cx - 5, cy - 17); g.lineTo(cx, cy - 25); g.lineTo(cx + 5, cy - 17); g.fillStyle = col.fg; g.fill();
         for (const [px, py, lbl] of [[cx - stageR*0.86, cy - stageR*0.42, "L"], [cx + stageR*0.86, cy - stageR*0.42, "R"]]) {
           g.beginPath(); g.arc(px, py, 9, 0, Math.PI * 2); g.fillStyle = col.chart1; g.fill();
           g.fillStyle = col.fg; g.font = "12px monospace"; g.fillText(lbl, px - 4, py - 13);
         }
-        g.fillStyle = col.muted; g.font = "12px sans-serif"; g.fillText(`${hp.name} · 声场 ${Math.round(effW*100)}%`, 12, 18);
+        g.fillStyle = col.muted; g.font = "12px sans-serif"; g.fillText(`${hp.name} · 零 Crossfeed 纯频响`, 12, 18);
         return;
       }
 
@@ -1239,11 +1280,11 @@
         g.globalAlpha = 1.0;
       }
 
-      const tri = Math.min(W * 0.64, L * 0.46, 2.75);
-      const lisX = ox + rw*0.5, lisY = oy + rl*0.60;
-      const spkY = oy + Math.max(0.55, L*0.60 - tri*0.68) * scale;
-      const spkLX = ox + Math.max(0.35, W*0.5 - tri*0.55) * scale;
-      const spkRX = ox + Math.min(W - 0.35, W*0.5 + tri*0.55) * scale;
+      const tri = Math.min(W * 0.54, L * 0.40, 2.35);
+      const lisX = ox + rw*0.5, lisY = oy + rl*0.62;
+      const spkY = oy + Math.max(0.55, L*0.62 - tri*0.78) * scale;
+      const spkLX = ox + Math.max(0.35, W*0.5 - tri*0.52) * scale;
+      const spkRX = ox + Math.min(W - 0.35, W*0.5 + tri*0.52) * scale;
       g.beginPath(); g.setLineDash([4,4]); g.moveTo(spkLX,spkY); g.lineTo(lisX,lisY); g.lineTo(spkRX,spkY); g.closePath();
       g.strokeStyle = col.muted; g.lineWidth = 1; g.stroke(); g.setLineDash([]);
 
@@ -1257,37 +1298,29 @@
       g.beginPath(); g.moveTo(lisX, lisY); g.lineTo(lisX + Math.sin(yawRad)*20, lisY - Math.cos(yawRad)*20);
       g.strokeStyle = col.chart3; g.lineWidth = 2.5; g.stroke();
       g.fillStyle = col.muted; g.font = "12px monospace";
-      g.fillText(`${W.toFixed(1)}m × ${L.toFixed(1)}m × ${state.roomH.toFixed(1)}m · ${SPEAKERS[state.speakerKey].name}`, 10, 16);
+      const engLabel = (state.hrirEngine === "kemar" && kemarBank) ? "MIT KEMAR" : "Brown-Duda 98";
+      g.fillText(`${W.toFixed(1)}×${L.toFixed(1)}×${state.roomH.toFixed(1)}m · ${SPEAKERS[state.speakerKey].name} · ${engLabel}`, 10, 16);
     }
 
     function renderHeadphoneCards() {
-      const grid = document.getElementById("hpGrid");
-      grid.innerHTML = "";
+      const grid = document.getElementById("hpGrid"); grid.innerHTML = "";
       for (const [key, hp] of Object.entries(HEADPHONE_MUSEUM)) {
-        const btn = document.createElement("button");
-        btn.type = "button";
+        const btn = document.createElement("button"); btn.type = "button";
         btn.className = "hp-btn" + (key === state.hpKey ? " active" : "");
-        btn.innerHTML = `
-          <div class="row between" style="gap:6px;">
-            <strong style="font-size:12px;">${hp.name}</strong>
-            <span class="muted">${hp.tag}</span>
-          </div>
-          <div class="muted" style="margin-top:4px;">${hp.desc}</div>
-        `;
+        btn.innerHTML = `<div class="row between" style="gap:6px;"><strong style="font-size:12px;">${hp.name}</strong><span class="muted">${hp.tag}</span></div><div class="muted" style="margin-top:4px;">${hp.desc}</div>`;
         btn.onclick = () => { state.hpKey = key; renderHeadphoneCards(); updateRoutingAndDSP(false); };
         grid.appendChild(btn);
       }
     }
 
     function setMode(mode) {
-      state.mode = mode;
-      const isHp = mode === "headphone";
+      state.mode = mode; const isHp = mode === "headphone";
       document.getElementById("panelHeadphone").classList.toggle("hidden", !isHp);
       document.getElementById("panelStudio").classList.toggle("hidden", isHp);
       document.getElementById("tabHeadphone").className = isHp ? "btn btn-primary" : "btn btn-ghost";
       document.getElementById("tabStudio").className = !isHp ? "btn btn-primary" : "btn btn-ghost";
       document.getElementById("stageTitle").textContent = isHp ? "传奇耳机声场示意图" : "定制录音室声学俯视图";
-      document.getElementById("stageHint").textContent = isHp ? "宽声场 M/S + 去相关空间光晕" : "宽摆位监听 + 强头影分离 + 头部朝向";
+      document.getElementById("stageHint").textContent = isHp ? "Olive & Welti (AES) 原生宽声场" : "MIT KEMAR 实测人工头 + 3D ISM 反射";
       updateRoutingAndDSP(true);
     }
 
@@ -1296,14 +1329,14 @@
     document.getElementById("btnBypass").onclick = () => {
       state.bypass = !state.bypass;
       const b = document.getElementById("btnBypass");
-      b.textContent = state.bypass ? "DSP: 已旁路 (等响度纯原声)" : "DSP: 开启 (点此等响度对比原声)";
+      b.textContent = state.bypass ? "DSP: 已旁路 (等响度纯原声)" : "DSP: 开启 (等响度对比原声)";
       b.className = state.bypass ? "btn btn-ghost" : "btn";
       updateRoutingAndDSP(false);
     };
     document.getElementById("chkApp3Comp").onchange = (e) => { state.app3Comp = e.target.checked; updateRoutingAndDSP(false); };
     document.getElementById("rngWidth").oninput = (e) => {
       state.widthPct = Number(e.target.value);
-      const tag = state.widthPct < 100 ? "紧凑" : state.widthPct <= 115 ? "自然" : state.widthPct <= 140 ? "开阔" : "超宽脱头";
+      const tag = state.widthPct === 100 ? "原生" : state.widthPct < 100 ? "紧凑" : "展宽";
       document.getElementById("valWidth").textContent = `${state.widthPct}% (${tag})`;
       updateRoutingAndDSP(false);
     };
@@ -1324,17 +1357,11 @@
       }
     };
     document.getElementById("fileInput").onchange = (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      fileAudioEl.src = URL.createObjectURL(file);
-      fileAudioEl.loop = true;
-      state.sourceType = "file";
-      document.getElementById("trackLabel").textContent = `当前音源：${file.name}`;
-      startPlayback();
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      fileAudioEl.src = URL.createObjectURL(file); fileAudioEl.loop = true; state.sourceType = "file";
+      document.getElementById("trackLabel").textContent = `当前音源：${file.name}`; startPlayback();
     };
-    document.getElementById("masterVol").oninput = (e) => {
-      if (masterGain && ctx) masterGain.gain.setTargetAtTime(Number(e.target.value) / 100, ctx.currentTime, 0.015);
-    };
+    document.getElementById("masterVol").oninput = (e) => { if (masterGain && ctx) masterGain.gain.setTargetAtTime(Number(e.target.value) / 100, ctx.currentTime, 0.015); };
     document.getElementById("seekBar").oninput = (e) => {
       const ratio = Number(e.target.value) / 1000;
       if (state.sourceType === "file" && isFinite(fileAudioEl.duration)) fileAudioEl.currentTime = ratio * fileAudioEl.duration;
@@ -1342,7 +1369,8 @@
     };
 
     let brirTimer = null;
-    function scheduleBrirRebuild() { drawRoomCanvas(); clearTimeout(brirTimer); brirTimer = setTimeout(() => updateRoutingAndDSP(true), 90); }
+    function scheduleBrirRebuild() { drawRoomCanvas(); clearTimeout(brirTimer); brirTimer = setTimeout(() => updateRoutingAndDSP(true), 100); }
+    document.getElementById("selHrirEngine").onchange = (e) => { state.hrirEngine = e.target.value; updateRoutingAndDSP(true); };
     document.getElementById("selSpeaker").onchange = (e) => { state.speakerKey = e.target.value; updateRoutingAndDSP(true); };
     document.getElementById("selTreatment").onchange = (e) => { state.treatmentKey = e.target.value; updateRoutingAndDSP(true); };
     document.getElementById("rngLen").oninput = (e) => { state.roomL = Number(e.target.value); document.getElementById("valLen").textContent = `${state.roomL.toFixed(1)} m`; scheduleBrirRebuild(); };
@@ -1372,7 +1400,7 @@
     document.getElementById("btnExportBrir").onclick = () => {
       const brir = generateStudioBrirJS(48000);
       downloadBlob(encodeWavFloat32([brir.ll, brir.lr, brir.rl, brir.rr], 48000),
-        `APP3_studio_${Math.round(state.roomL*state.roomW)}m2_${state.treatmentKey}_${state.speakerKey}_4ch_32f.wav`);
+        `APP3_KEMAR_studio_${Math.round(state.roomL*state.roomW)}m2_${state.treatmentKey}_${state.speakerKey}_4ch_32f.wav`);
     };
 
     window.addEventListener("resize", () => { drawFRCanvas(); drawRoomCanvas(); });
@@ -1398,6 +1426,7 @@
 
     renderHeadphoneCards();
     updateRoutingAndDSP(false);
+    loadKemarHrirDataset();
     requestAnimationFrame(tick);
   </script>
 </body>
