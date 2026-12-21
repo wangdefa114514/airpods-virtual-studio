@@ -225,18 +225,43 @@ class AudioPlayerEngine(
                 if (trackIdx < 0 || format == null) { loopDemo(track); return }
                 extractor.selectTrack(trackIdx)
                 val mime = format.getString(MediaFormat.KEY_MIME)!!
-                val srcCh = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                val srcSr = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                var srcCh = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2
+                var srcSr = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
+                var isFloatPcm = format.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                    format.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+
                 codec = MediaCodec.createDecoderByType(mime).apply {
                     configure(format, null, null, 0)
                     start()
                 }
                 val info = MediaCodec.BufferInfo()
                 var sawEOS = false
-                val resampStep = srcSr.toDouble() / sampleRate.toDouble()
+                var resampStep = srcSr.toDouble() / sampleRate.toDouble()
                 var srcPhase = 0.0
                 val outChunk = FloatArray(1024)
                 var outPos = 0
+
+                // 4-point Cubic Hermite history across decoded buffers (zero edge clicks!)
+                var hL0 = 0f; var hL1 = 0f; var hL2 = 0f; var hL3 = 0f
+                var hR0 = 0f; var hR1 = 0f; var hR2 = 0f; var hR3 = 0f
+                fun hermite(y0: Float, y1: Float, y2: Float, y3: Float, t: Float): Float {
+                    val c0 = y1
+                    val c1 = 0.5f * (y2 - y0)
+                    val c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3
+                    val c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2)
+                    return ((c3 * t + c2) * t + c1) * t + c0
+                }
+                fun emitFrame(l: Float, r: Float) {
+                    outChunk[outPos++] = l
+                    outChunk[outPos++] = r
+                    if (outPos == outChunk.size) {
+                        dsp.processInterleaved(outChunk, outChunk.size / 2)
+                        val vol = masterVolume
+                        for (k in outChunk.indices) outChunk[k] *= vol
+                        track.write(outChunk, 0, outChunk.size, AudioTrack.WRITE_BLOCKING)
+                        outPos = 0
+                    }
+                }
 
                 while (isPlaying) {
                     if (!sawEOS) {
@@ -254,28 +279,75 @@ class AudioPlayerEngine(
                         }
                     }
                     val outIdx = codec.dequeueOutputBuffer(info, 10000)
-                    if (outIdx >= 0) {
-                        val outBuf = codec.getOutputBuffer(outIdx)!!
-                        outBuf.order(ByteOrder.LITTLE_ENDIAN)
-                        val shortBuf = outBuf.asShortBuffer()
-                        val totalSamples = info.size / 2
-                        val srcFrames = totalSamples / max(srcCh, 1)
-                        while (srcPhase < srcFrames && isPlaying) {
-                            val fIdx = srcPhase.toInt()
-                            val l = shortBuf.get(fIdx * srcCh) / 32768f
-                            val r = if (srcCh >= 2) shortBuf.get(fIdx * srcCh + 1) / 32768f else l
-                            outChunk[outPos++] = l
-                            outChunk[outPos++] = r
-                            if (outPos == outChunk.size) {
-                                dsp.processInterleaved(outChunk, outChunk.size / 2)
-                                val vol = masterVolume
-                                for (k in outChunk.indices) outChunk[k] *= vol
-                                track.write(outChunk, 0, outChunk.size, AudioTrack.WRITE_BLOCKING)
-                                outPos = 0
-                            }
-                            srcPhase += resampStep
+                    if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val outFmt = codec.outputFormat
+                        if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            srcCh = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         }
-                        srcPhase -= srcFrames
+                        if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            srcSr = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                            resampStep = srcSr.toDouble() / sampleRate.toDouble()
+                        }
+                        isFloatPcm = outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING) &&
+                            outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
+                    } else if (outIdx >= 0) {
+                        val outBuf = codec.getOutputBuffer(outIdx)!!
+                        outBuf.position(info.offset)
+                        outBuf.limit(info.offset + info.size)
+                        val slice = outBuf.slice().order(ByteOrder.LITTLE_ENDIAN)
+                        val ch = max(srcCh, 1)
+
+                        if (isFloatPcm) {
+                            val fb = slice.asFloatBuffer()
+                            val srcFrames = (info.size / 4) / ch
+                            if (srcSr == sampleRate) {
+                                for (f in 0 until srcFrames) {
+                                    if (!isPlaying) break
+                                    val l = fb.get(f * ch)
+                                    val r = if (ch >= 2) fb.get(f * ch + 1) else l
+                                    emitFrame(l, r)
+                                }
+                            } else {
+                                for (f in 0 until srcFrames) {
+                                    if (!isPlaying) break
+                                    val l = fb.get(f * ch)
+                                    val r = if (ch >= 2) fb.get(f * ch + 1) else l
+                                    hL0 = hL1; hL1 = hL2; hL2 = hL3; hL3 = l
+                                    hR0 = hR1; hR1 = hR2; hR2 = hR3; hR3 = r
+                                    while (srcPhase < 1.0 && isPlaying) {
+                                        val t = srcPhase.toFloat()
+                                        emitFrame(hermite(hL0, hL1, hL2, hL3, t), hermite(hR0, hR1, hR2, hR3, t))
+                                        srcPhase += resampStep
+                                    }
+                                    srcPhase -= 1.0
+                                }
+                            }
+                        } else {
+                            val sb = slice.asShortBuffer()
+                            val srcFrames = (info.size / 2) / ch
+                            if (srcSr == sampleRate) {
+                                for (f in 0 until srcFrames) {
+                                    if (!isPlaying) break
+                                    val l = sb.get(f * ch) / 32768f
+                                    val r = if (ch >= 2) sb.get(f * ch + 1) / 32768f else l
+                                    emitFrame(l, r)
+                                }
+                            } else {
+                                for (f in 0 until srcFrames) {
+                                    if (!isPlaying) break
+                                    val l = sb.get(f * ch) / 32768f
+                                    val r = if (ch >= 2) sb.get(f * ch + 1) / 32768f else l
+                                    hL0 = hL1; hL1 = hL2; hL2 = hL3; hL3 = l
+                                    hR0 = hR1; hR1 = hR2; hR2 = hR3; hR3 = r
+                                    while (srcPhase < 1.0 && isPlaying) {
+                                        val t = srcPhase.toFloat()
+                                        emitFrame(hermite(hL0, hL1, hL2, hL3, t), hermite(hR0, hR1, hR2, hR3, t))
+                                        srcPhase += resampStep
+                                    }
+                                    srcPhase -= 1.0
+                                }
+                            }
+                        }
                         codec.releaseOutputBuffer(outIdx, false)
                         if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
                     }

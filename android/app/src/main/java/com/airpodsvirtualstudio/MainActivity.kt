@@ -750,7 +750,7 @@ class MainActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             isChecked = systemEq.isEnabled
             setOnCheckedChangeListener { buttonView, isChecked ->
-                val ok = systemEq.setEnabled(isChecked, config)
+                val ok = systemEq.setEnabled(isChecked, config, audioPlayer.isPlaying)
                 if (!ok && isChecked) {
                     buttonView.isChecked = false
                 }
@@ -988,9 +988,16 @@ class MainActivity : AppCompatActivity() {
         }
         fileLabelTv?.text = srcStr
 
+        systemEq.suspendForLocalPlayback(audioPlayer.isPlaying)
         eqStatusTv?.apply {
             text = systemEq.statusText
-            setTextColor(if (systemEq.isEnabled) colorGreen else colorSub)
+            setTextColor(
+                when {
+                    !systemEq.isEnabled -> colorSub
+                    systemEq.isSuspendedForLocal -> colorAmber
+                    else -> colorGreen
+                }
+            )
         }
     }
 

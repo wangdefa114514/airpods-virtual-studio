@@ -23,10 +23,14 @@ class SystemEqController {
         2000f, 2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
     )
 
-    fun setEnabled(enable: Boolean, config: DSPConfig): Boolean {
+    var isSuspendedForLocal: Boolean = false
+        private set
+
+    fun setEnabled(enable: Boolean, config: DSPConfig, localPlaying: Boolean = false): Boolean {
         if (!enable) {
             release()
             isEnabled = false
+            isSuspendedForLocal = false
             statusText = "已关闭系统全局 EQ"
             return true
         }
@@ -43,15 +47,34 @@ class SystemEqController {
                 dp = DynamicsProcessing(0, 0, cfg)
             }
             applyConfig(config)
-            dp?.enabled = true
             isEnabled = true
-            statusText = "运行中 · 全局生效 (Spotify / 网易云 / 系统音频)"
+            isSuspendedForLocal = localPlaying
+            dp?.enabled = !localPlaying
+            statusText = if (localPlaying) {
+                "已自动挂起 (内置试听台运行中，避免双重 EQ 叠加)"
+            } else {
+                "运行中 · 全局生效 (Spotify / 网易云 / 系统音频)"
+            }
             true
         } catch (e: Exception) {
             release()
             isEnabled = false
+            isSuspendedForLocal = false
             statusText = "设备限制 Session 0 (${e.javaClass.simpleName})，请用内置播放器试听"
             false
+        }
+    }
+
+    fun suspendForLocalPlayback(localPlaying: Boolean) {
+        if (!isEnabled) return
+        isSuspendedForLocal = localPlaying
+        try {
+            dp?.enabled = !localPlaying
+        } catch (_: Exception) {}
+        statusText = if (localPlaying) {
+            "已自动挂起 (内置试听台运行中，避免双重 EQ 叠加)"
+        } else {
+            "运行中 · 全局生效 (Spotify / 网易云 / 系统音频)"
         }
     }
 
