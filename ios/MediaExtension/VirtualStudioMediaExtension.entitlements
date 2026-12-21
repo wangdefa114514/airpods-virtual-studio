@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>group.com.airpodsvirtualstudio.shared</string>
+  </array>
+  <!-- Must be a 1-element array matching UTTypeIdentifier and extension protocolType -->
+  <key>com.apple.developer.media-device-extension</key>
+  <array>
+    <string>com.airpodsvirtualstudio.protocol.dsp</string>
+  </array>
+</dict>
+</plist>

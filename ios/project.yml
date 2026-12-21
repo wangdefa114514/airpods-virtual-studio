@@ -1,0 +1,76 @@
+name: AirPodsVirtualStudio
+options:
+  bundleIdPrefix: com.airpodsvirtualstudio
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "18.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    DEVELOPMENT_TEAM: YOUR_APPLE_TEAM_ID  # <-- Replace with your 10-char Apple Developer Team ID
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  AirPodsVirtualStudio:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+    resources:
+      - path: ../data/kemar_df_48k.json
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.airpodsvirtualstudio.app
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/AirPodsVirtualStudio.entitlements
+    dependencies:
+      - target: VirtualStudioMediaExtension
+        embed: true
+      - sdk: Accelerate.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreAudio.framework
+      - sdk: CoreMotion.framework
+
+  VirtualStudioMediaExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MediaExtension
+      - path: Shared
+    resources:
+      - path: ../data/kemar_df_48k.json
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.airpodsvirtualstudio.app.media-extension
+        INFOPLIST_FILE: MediaExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: MediaExtension/VirtualStudioMediaExtension.entitlements
+    dependencies:
+      - target: VirtualStudioAudioDriver
+        embed: true
+        codeSign: true
+      - sdk: MediaDevice.framework
+      - sdk: Accelerate.framework
+      - sdk: AVFoundation.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreAudio.framework
+
+  VirtualStudioAudioDriver:
+    type: bundle
+    platform: iOS
+    sources:
+      - path: AudioDriver
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.airpodsvirtualstudio.app.audio-driver
+        WRAPPER_EXTENSION: driver
+        INFOPLIST_FILE: AudioDriver/Info.plist
+        CODE_SIGN_ENTITLEMENTS: AudioDriver/VirtualStudioAudioDriver.entitlements
+        MACH_O_TYPE: mh_bundle
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: CoreFoundation.framework
