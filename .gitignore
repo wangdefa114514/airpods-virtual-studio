@@ -4,3 +4,7 @@ __pycache__/
 .DS_Store
 exports/demo/
 *.tmp
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
