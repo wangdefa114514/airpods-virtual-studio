@@ -2,36 +2,39 @@ package com.airpodsvirtualstudio
 
 import android.media.audiofx.DynamicsProcessing
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
- * Global Android System-Wide EQ Controller (Audio Session 0, Android 9+ / API 28+).
- * Maps the exact cascaded PEQ curve (AirPods Pro 3 neutralization + Target Headphone/Speaker
- * + Personal 6k/8k/10k calibration) onto a 31-band ISO Graphic EQ + anti-clipping Input Gain
- * directly inside Android's system audio mixer — works globally on Spotify, NetEase, QQ Music,
- * YouTube, and Bilibili with ZERO root and ZERO double audio!
+ * Fallback System EQ Controller (Android 9+ / API 28+) when Shizuku full-DSP loopback is OFF.
+ * Fixes Android DynamicsProcessing upper-cutoff semantics by sampling each of the 64 log-spaced
+ * bands at its true geometric center frequency sqrt(fLow * fHigh), and automatically suspends
+ * whenever local playback OR Shizuku full-DSP loopback is active (zero double-EQ).
  */
 class SystemEqController {
     private var dp: DynamicsProcessing? = null
     var isEnabled: Boolean = false
         private set
-    var statusText: String = "未开启 (点击全局接管 Spotify / 网易云 / B站)"
-        private set
-
-    private val isoBands = floatArrayOf(
-        20f, 25f, 31.5f, 40f, 50f, 63f, 80f, 100f, 125f, 160f,
-        200f, 250f, 315f, 400f, 500f, 630f, 800f, 1000f, 1250f, 1600f,
-        2000f, 2500f, 3150f, 4000f, 5000f, 6300f, 8000f, 10000f, 12500f, 16000f, 20000f
-    )
-
     var isSuspendedForLocal: Boolean = false
         private set
+    var statusText: String = "未开启（未开 Shizuku 时的 64 段纯 EQ 兜底）"
+        private set
 
-    fun setEnabled(enable: Boolean, config: DSPConfig, localPlaying: Boolean = false): Boolean {
+    // 64 logarithmically spaced upper-edge cutoff frequencies from 24 Hz to 20000 Hz
+    private val bandUpperCutoffs: FloatArray = FloatArray(64) { i ->
+        (24.0 * (20000.0 / 24.0).pow(i.toDouble() / 63.0)).toFloat()
+    }
+    private val bandCenters: DoubleArray = DoubleArray(64) { i ->
+        val fLow = if (i == 0) 16.0 else bandUpperCutoffs[i - 1].toDouble()
+        val fHigh = bandUpperCutoffs[i].toDouble()
+        sqrt(fLow * fHigh)
+    }
+
+    fun setEnabled(enable: Boolean, config: DSPConfig, suspendNow: Boolean = false): Boolean {
         if (!enable) {
             release()
             isEnabled = false
             isSuspendedForLocal = false
-            statusText = "已关闭系统全局 EQ"
+            statusText = "已关闭 64 段纯 EQ 兜底"
             return true
         }
         return try {
@@ -39,7 +42,7 @@ class SystemEqController {
                 val cfg = DynamicsProcessing.Config.Builder(
                     DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
                     2,
-                    true, isoBands.size,
+                    true, bandUpperCutoffs.size,
                     false, 0,
                     false, 0,
                     true
@@ -48,33 +51,33 @@ class SystemEqController {
             }
             applyConfig(config)
             isEnabled = true
-            isSuspendedForLocal = localPlaying
-            dp?.enabled = !localPlaying
-            statusText = if (localPlaying) {
-                "已自动挂起 (内置试听台运行中，避免双重 EQ 叠加)"
+            isSuspendedForLocal = suspendNow
+            dp?.enabled = !suspendNow
+            statusText = if (suspendNow) {
+                "已自动挂起（内置试听台或 Shizuku 完整接管运行中，避免双重叠加）"
             } else {
-                "运行中 · 全局生效 (Spotify / 网易云 / 系统音频)"
+                "运行中 · 64 段无偏移纯 EQ 兜底生效（不含卷积/耳罩）"
             }
             true
         } catch (e: Exception) {
             release()
             isEnabled = false
             isSuspendedForLocal = false
-            statusText = "设备限制 Session 0 (${e.javaClass.simpleName})，请用内置播放器试听"
+            statusText = "设备限制 Session 0 (${e.javaClass.simpleName})，请使用上方 Shizuku 完整接管"
             false
         }
     }
 
-    fun suspendForLocalPlayback(localPlaying: Boolean) {
+    fun suspendForLocalPlayback(shouldSuspend: Boolean) {
         if (!isEnabled) return
-        isSuspendedForLocal = localPlaying
+        isSuspendedForLocal = shouldSuspend
         try {
-            dp?.enabled = !localPlaying
+            dp?.enabled = !shouldSuspend
         } catch (_: Exception) {}
-        statusText = if (localPlaying) {
-            "已自动挂起 (内置试听台运行中，避免双重 EQ 叠加)"
+        statusText = if (shouldSuspend) {
+            "已自动挂起（内置试听台或 Shizuku 完整接管运行中，避免双重叠加）"
         } else {
-            "运行中 · 全局生效 (Spotify / 网易云 / 系统音频)"
+            "运行中 · 64 段无偏移纯 EQ 兜底生效（不含卷积/耳罩）"
         }
     }
 
@@ -82,12 +85,12 @@ class SystemEqController {
         val effect = dp ?: return
         try {
             if (config.bypass) {
-                effect.setInputGainAllChannelsTo(-3.0f)
-                val flatEq = DynamicsProcessing.Eq(true, true, isoBands.size)
-                for (i in isoBands.indices) {
+                effect.setInputGainAllChannelsTo(-3.5f)
+                val flatEq = DynamicsProcessing.Eq(true, true, bandUpperCutoffs.size)
+                for (i in bandUpperCutoffs.indices) {
                     flatEq.getBand(i).apply {
                         isEnabled = true
-                        cutoffFrequency = isoBands[i]
+                        cutoffFrequency = bandUpperCutoffs[i]
                         gain = 0f
                     }
                 }
@@ -98,14 +101,14 @@ class SystemEqController {
             val preamp = config.computePreampDb(filters).toFloat().coerceIn(-12f, 0f)
             effect.setInputGainAllChannelsTo(preamp)
 
-            val eq = DynamicsProcessing.Eq(true, true, isoBands.size)
-            for (i in isoBands.indices) {
-                val f = isoBands[i].toDouble()
+            val eq = DynamicsProcessing.Eq(true, true, bandUpperCutoffs.size)
+            for (i in bandUpperCutoffs.indices) {
+                val fCenter = bandCenters[i]
                 var gainDb = 0.0
-                for (flt in filters) gainDb += flt.magDbAt(f)
+                for (flt in filters) gainDb += flt.magDbAt(fCenter)
                 eq.getBand(i).apply {
                     isEnabled = true
-                    cutoffFrequency = isoBands[i]
+                    cutoffFrequency = bandUpperCutoffs[i]
                     gain = gainDb.toFloat().coerceIn(-15f, 15f)
                 }
             }
@@ -121,8 +124,7 @@ class SystemEqController {
         try {
             dp?.enabled = false
             dp?.release()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         dp = null
     }
 }

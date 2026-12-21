@@ -1,11 +1,14 @@
 package com.airpodsvirtualstudio
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -46,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private var playBtn: Button? = null
     private var bypassBtn: Button? = null
     private var eqStatusTv: TextView? = null
+    private var shizukuBtn: Button? = null
+    private var shizukuStatusTv: TextView? = null
     private var fileLabelTv: TextView? = null
     private var modeHeadphoneBtn: Button? = null
     private var modeStudioBtn: Button? = null
@@ -64,6 +70,14 @@ class MainActivity : AppCompatActivity() {
     private val colorText = Color.parseColor("#F1F5F9")
     private val colorSub = Color.parseColor("#94A3B8")
 
+    private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { reqCode, grantResult ->
+        if (reqCode == 1001 && grantResult == PackageManager.PERMISSION_GRANTED) {
+            mainHandler.post { startShizukuLoopbackService() }
+        } else {
+            mainHandler.post { refreshUIState() }
+        }
+    }
+
     private val openAudioLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -81,9 +95,14 @@ class MainActivity : AppCompatActivity() {
         @Suppress("DEPRECATION")
         window.navigationBarColor = colorBg
 
-        hrirEngine = KemarHrirEngine(this)
-        dspEngine = RealtimeDSPEngine(hrirEngine, 48000.0)
+        dspEngine = DspRuntime.ensureInitialized(this)
+        hrirEngine = DspRuntime.hrirEngine!!
         audioPlayer = AudioPlayerEngine(this, dspEngine)
+
+        try { Shizuku.addRequestPermissionResultListener(shizukuPermListener) } catch (_: Throwable) {}
+        ShizukuDspForegroundService.onStatusChanged = {
+            mainHandler.post { refreshUIState() }
+        }
 
         buildAdaptiveLayout()
         applyDSP(rebuildBrir = true)
@@ -97,6 +116,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        try { Shizuku.removeRequestPermissionResultListener(shizukuPermListener) } catch (_: Throwable) {}
+        ShizukuDspForegroundService.onStatusChanged = null
         pendingBrirRunnable?.let { mainHandler.removeCallbacks(it) }
         audioPlayer.stop()
         systemEq.release()
@@ -176,6 +197,7 @@ class MainActivity : AppCompatActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             }
+            rightCol.addView(buildShizukuCard())
             rightCol.addView(buildTransportCard())
             rightCol.addView(buildGlobalEqCard())
             rightCol.addView(buildVisualizerCard(frHeightDp = 180, floorHeightDp = 215))
@@ -195,6 +217,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(6), dp(12), dp(20))
             }
+            col.addView(buildShizukuCard())
             col.addView(buildTransportCard())
             col.addView(buildGlobalEqCard())
             col.addView(buildModeSwitcher())
@@ -739,18 +762,92 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
+    private fun buildShizukuCard(): View {
+        val card = makeCard(
+            "🚀 Shizuku 免 Root 完整接管 Spotify / 全系统音频 (Android 13+)",
+            "通过 Shizuku 动态 AudioPolicy (ROUTE_FLAG_LOOP_BACK) 绕过 Spotify 内录限制：零重音，Spotify 直接跑满 MIT KEMAR 卷积 + 耳罩 + 胆味 + 4–14kHz 校准（与本地导入 100% 同链路）"
+        )
+        val btn = Button(this).apply {
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+            ).apply { bottomMargin = dp(6) }
+            setOnClickListener { handleShizukuToggle() }
+        }
+        shizukuBtn = btn
+        card.addView(btn)
+
+        val st = TextView(this).apply {
+            text = ShizukuDspForegroundService.statusText
+            setTextColor(if (ShizukuDspForegroundService.isActive) colorGreen else colorSub)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        }
+        shizukuStatusTv = st
+        card.addView(st)
+        return card
+    }
+
+    private fun handleShizukuToggle() {
+        if (ShizukuDspForegroundService.isActive) {
+            val stopIntent = Intent(this, ShizukuDspForegroundService::class.java).apply {
+                action = ShizukuDspForegroundService.ACTION_STOP
+            }
+            startService(stopIntent)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(this, "需要 Android 13 及以上才能使用 Shizuku 动态 AudioPolicy", Toast.LENGTH_LONG).show()
+            return
+        }
+        val alive = try { Shizuku.pingBinder() } catch (_: Throwable) { false }
+        if (!alive) {
+            Toast.makeText(this, "请先打开 Shizuku 并用「无线调试」激活（无需 Root/电脑）", Toast.LENGTH_LONG).show()
+            refreshUIState()
+            return
+        }
+        val granted = try {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) { false }
+        if (!granted) {
+            try {
+                Shizuku.requestPermission(1001)
+            } catch (e: Throwable) {
+                Toast.makeText(this, "请求 Shizuku 授权失败: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        startShizukuLoopbackService()
+    }
+
+    private fun startShizukuLoopbackService() {
+        // Stop built-in player & suspend Session 0 EQ so Spotify gets 100% pure single-pass DSP
+        if (audioPlayer.isPlaying) audioPlayer.stop()
+        systemEq.suspendForLocalPlayback(true)
+        val intent = Intent(this, ShizukuDspForegroundService::class.java).apply {
+            action = ShizukuDspForegroundService.ACTION_START
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intent)
+        } else {
+            startService(intent)
+        }
+        refreshUIState()
+    }
+
     private fun buildGlobalEqCard(): View {
         val card = makeCard(
-            "Android 全局系统 EQ (Spotify / 网易云 / B站)",
-            "调用系统原生 31 段 DynamicsProcessing (Session 0)，无需 Root 全局接管调音"
+            "64 段无偏移纯 EQ 兜底 (未开 Shizuku 时备用)",
+            "已修复安卓 DynamicsProcessing 频点上边界偏移；内置试听或 Shizuku 接管开启时自动挂起防双重叠加"
         )
         val sw = Switch(this).apply {
-            text = "开启全局系统 EQ (切换耳机预设实时同步)"
+            text = "开启 64 段系统纯 EQ 兜底 (不含卷积/耳罩)"
             setTextColor(colorText)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             isChecked = systemEq.isEnabled
             setOnCheckedChangeListener { buttonView, isChecked ->
-                val ok = systemEq.setEnabled(isChecked, config, audioPlayer.isPlaying)
+                val ok = systemEq.setEnabled(isChecked, config, audioPlayer.isPlaying || ShizukuDspForegroundService.isActive)
                 if (!ok && isChecked) {
                     buttonView.isChecked = false
                 }
@@ -988,7 +1085,21 @@ class MainActivity : AppCompatActivity() {
         }
         fileLabelTv?.text = srcStr
 
-        systemEq.suspendForLocalPlayback(audioPlayer.isPlaying)
+        val shizukuActive = ShizukuDspForegroundService.isActive
+        shizukuBtn?.apply {
+            text = if (shizukuActive) "⏹ 停止 Shizuku 完整 DSP 接管" else "⚡ 开启 Shizuku 完整接管 Spotify / 全系统"
+            background = roundedBg(
+                if (shizukuActive) colorGreen else colorAccent,
+                if (shizukuActive) colorGreen else colorAccent,
+                10, 0
+            )
+        }
+        shizukuStatusTv?.apply {
+            text = ShizukuDspForegroundService.statusText
+            setTextColor(if (shizukuActive) colorGreen else colorSub)
+        }
+
+        systemEq.suspendForLocalPlayback(audioPlayer.isPlaying || shizukuActive)
         eqStatusTv?.apply {
             text = systemEq.statusText
             setTextColor(
