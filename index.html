@@ -637,9 +637,10 @@
       lastBrir: null,
     };
 
-    let ctx = null, sourceBus = null, bypassGain = null, wetGain = null, masterGain = null, analyser = null;
+    let ctx = null, sourceBus = null, bypassGain = null, wetGain = null, masterGain = null, limiter = null, analyser = null;
     let msMidGain = null, msSideGain = null;
-    let hpInputGain = null, hpEqNodes = [], hpSpaceConv = null, hpTubeShaper = null, hpDcBlocker = null;
+    let hpInputGain = null, hpEqNodes = [], hpSpaceDry = null, hpSpaceWet = null, hpSpaceConv = null;
+    let hpTubeDry = null, hpTubeWet = null, hpTubeShaper = null, hpDcBlocker = null;
     let stInputGain = null, stConvL = null, stConvR = null, stEqNodes = [];
     let demoBuffer = null, demoSource = null, demoStartTime = 0, demoOffset = 0;
     let pinkBuffer = null, pinkSource = null, fileMediaNode = null;
@@ -648,12 +649,22 @@
     function initAudio() {
       if (ctx) return;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      ctx = new AudioCtx({ sampleRate: 48000 });
+      // latencyHint: "playback" gives Android Chrome / Bluetooth a safe buffer so it never crackles!
+      ctx = new AudioCtx({ latencyHint: "playback" });
       sourceBus = ctx.createGain();
       bypassGain = ctx.createGain();
       wetGain = ctx.createGain();
       masterGain = ctx.createGain();
       masterGain.gain.value = 0.85;
+
+      // Transparent brickwall safety limiter prevents digital clipping noise on loud tracks
+      limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1.0;
+      limiter.knee.value = 3.0;
+      limiter.ratio.value = 20.0;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.08;
+
       analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.78;
@@ -661,20 +672,33 @@
       sourceBus.connect(bypassGain);
       bypassGain.connect(masterGain);
 
-      // Headphone Museum Chain (Pure FR + Optional Wood Cup IR + Tube Harmonics)
+      // Headphone Museum Chain (Pure FR + bypassable Wood Cup IR + bypassable Tube Shaper)
       hpInputGain = ctx.createGain();
       sourceBus.connect(hpInputGain);
       hpEqNodes = [];
       let prev = hpInputGain;
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 16; i++) {
         const bq = ctx.createBiquadFilter();
         bq.type = "peaking"; bq.gain.value = 0;
         prev.connect(bq); hpEqNodes.push(bq); prev = bq;
       }
+
+      // Bypassable Wood Cup IR (zero convolver overhead when not using Sony R10)
+      hpSpaceDry = ctx.createGain();
+      hpSpaceWet = ctx.createGain();
       hpSpaceConv = ctx.createConvolver(); hpSpaceConv.normalize = false;
-      hpTubeShaper = ctx.createWaveShaper(); hpTubeShaper.oversample = "2x";
-      hpDcBlocker = ctx.createBiquadFilter(); hpDcBlocker.type = "highpass"; hpDcBlocker.frequency.value = 10;
-      prev.connect(hpSpaceConv); hpSpaceConv.connect(hpTubeShaper); hpTubeShaper.connect(hpDcBlocker);
+      const hpPostSpace = ctx.createGain();
+      prev.connect(hpSpaceDry); hpSpaceDry.connect(hpPostSpace);
+      prev.connect(hpSpaceConv); hpSpaceConv.connect(hpSpaceWet); hpSpaceWet.connect(hpPostSpace);
+
+      // Bypassable Tube Shaper (oversample="none" avoids Android Chromium 2x oversample hiss/underrun)
+      hpTubeDry = ctx.createGain();
+      hpTubeWet = ctx.createGain();
+      hpTubeShaper = ctx.createWaveShaper(); hpTubeShaper.oversample = "none";
+      hpDcBlocker = ctx.createBiquadFilter(); hpDcBlocker.type = "highpass"; hpDcBlocker.frequency.value = 12;
+      const hpPostTube = ctx.createGain();
+      hpPostSpace.connect(hpTubeDry); hpTubeDry.connect(hpPostTube);
+      hpPostSpace.connect(hpTubeShaper); hpTubeShaper.connect(hpDcBlocker); hpDcBlocker.connect(hpTubeWet); hpTubeWet.connect(hpPostTube);
 
       // True-Stereo 2x2 Virtual Studio Chain
       stInputGain = ctx.createGain();
@@ -708,7 +732,7 @@
 
       // Optional M/S Width Stage (Default 100% = bit-exact passthrough!)
       const wetBus = ctx.createGain();
-      hpDcBlocker.connect(wetBus);
+      hpPostTube.connect(wetBus);
       stPrev.connect(wetBus);
 
       const msSplit = ctx.createChannelSplitter(2);
@@ -739,7 +763,8 @@
 
       msMerge.connect(wetGain);
       wetGain.connect(masterGain);
-      masterGain.connect(analyser);
+      masterGain.connect(limiter);
+      limiter.connect(analyser);
       analyser.connect(ctx.destination);
 
       demoBuffer = createMusicalDemoBuffer(ctx);
@@ -910,7 +935,7 @@
       const L = state.roomL, W = state.roomW, H = state.roomH;
       const tr = TREATMENTS[state.treatmentKey], spk = SPEAKERS[state.speakerKey];
       const rt60 = computeEyringRT60(L, W, H, tr);
-      const irLen = Math.round(Math.min(Math.max(Math.max(...rt60) * 1.35 + 0.10, 0.35), 1.25) * fs);
+      const irLen = Math.round(Math.min(Math.max(Math.max(...rt60) * 1.25 + 0.08, 0.30), 0.65) * fs);
       const earZ = Math.min(1.22, H * 0.45);
       const lis = [W * 0.5, L * 0.62, earZ];
       // Classic +/-35 deg studio sweet-spot geometry
@@ -1091,8 +1116,20 @@
           hpInputGain.gain.setTargetAtTime(preampLin, now, 0.015);
           stInputGain.gain.setTargetAtTime(0.0, now, 0.015);
           applyFilterListToNodes(hpEqNodes, activeFilters);
-          hpSpaceConv.buffer = buildHeadphoneSpaceBuffer(ctx, hp.spaceMode);
-          hpTubeShaper.curve = buildTubeCurve(hp.tubeDb);
+
+          const useCup = hp.spaceMode === "wood_cup";
+          hpSpaceDry.gain.setTargetAtTime(useCup ? 0.0 : 1.0, now, 0.015);
+          hpSpaceWet.gain.setTargetAtTime(useCup ? 1.0 : 0.0, now, 0.015);
+          if (useCup && !hpSpaceConv.buffer) {
+            hpSpaceConv.buffer = buildHeadphoneSpaceBuffer(ctx, "wood_cup");
+          }
+
+          const useTube = hp.tubeDb > -110;
+          hpTubeDry.gain.setTargetAtTime(useTube ? 0.0 : 1.0, now, 0.015);
+          hpTubeWet.gain.setTargetAtTime(useTube ? 1.0 : 0.0, now, 0.015);
+          if (useTube) {
+            hpTubeShaper.curve = buildTubeCurve(hp.tubeDb);
+          }
         } else {
           hpInputGain.gain.setTargetAtTime(0.0, now, 0.015);
           stInputGain.gain.setTargetAtTime(preampLin, now, 0.015);
