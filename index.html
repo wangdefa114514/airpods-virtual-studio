@@ -105,11 +105,11 @@
     <header class="card">
       <div class="row between">
         <div>
-          <h1>AirPods Pro 3 虚拟录音室 &amp; 传奇耳机博物馆</h1>
-          <div class="muted" style="margin-top:2px;">纯本地 WebAudio 实时 DSP · 建议戴 AirPods Pro 3 开 ANC、关系统空间音频、默认 EQ</div>
+          <h1>AirPods Pro 3 虚拟录音室 &amp; 传奇耳机博物馆 v2</h1>
+          <div class="muted" style="margin-top:2px;">宽声场 M/S 空间架构 + 等响度 A/B 对比 · 建议戴 AirPods Pro 3 开 ANC、关系统空间音频、默认 EQ</div>
         </div>
         <div class="row">
-          <button id="btnBypass" type="button" class="btn">DSP: 开启 (点此对比原声)</button>
+          <button id="btnBypass" type="button" class="btn">DSP: 开启 (点此等响度对比原声)</button>
           <label class="pill-check">
             <input id="chkApp3Comp" type="checkbox" checked />
             <span>AirPods Pro 3 逆向补偿</span>
@@ -133,12 +133,20 @@
 
         <div class="row" style="gap:6px;">
           <span class="muted">音量</span>
-          <input id="masterVol" type="range" min="0" max="100" value="80" style="width:76px;" />
+          <input id="masterVol" type="range" min="0" max="100" value="85" style="width:76px;" />
         </div>
       </div>
 
-      <div class="row between" style="margin-top:10px;">
-        <span id="trackLabel" class="muted">当前音源：内置立体声试听曲 (Rhodes + 鼓组 + 摆位打击乐)</span>
+      <!-- Global Stage Width Control -->
+      <div class="row divider" style="gap:14px;">
+        <div class="slider-group" style="flex:1; min-width:200px;">
+          <div class="row between">
+            <span class="muted">声场宽度 / 脱头感 (Stage Width · 低频保持居中不散)</span>
+            <span id="valWidth" class="mono" style="font-size:12px;">125% (开阔)</span>
+          </div>
+          <input id="rngWidth" type="range" min="80" max="170" step="5" value="125" />
+        </div>
+        <span id="trackLabel" class="muted" style="flex:1; min-width:180px;">当前音源：内置立体声试听曲</span>
         <span id="engineStatus" class="muted mono">就绪 · 48 kHz</span>
       </div>
     </header>
@@ -168,11 +176,11 @@
           <div id="hpGrid" class="grid-2"></div>
           <div class="grid-3 divider" style="margin-top:0;">
             <div class="metric-box">
-              <div class="muted">大耳声场 Crossfeed</div>
+              <div class="muted">大耳声场扩展</div>
               <div id="hpInfoCrossfeed" class="metric-val mono">--</div>
             </div>
             <div class="metric-box">
-              <div class="muted">腔体微声学 IR</div>
+              <div class="muted">去相关空间/腔体 IR</div>
               <div id="hpInfoCup" class="metric-val mono">--</div>
             </div>
             <div class="metric-box">
@@ -185,7 +193,7 @@
         <!-- Studio Panel -->
         <div id="panelStudio" class="card stack hidden" style="gap:12px;">
           <div class="row between">
-            <h2>参数化声学录音室 (3D ISM + Eyring RT60)</h2>
+            <h2>参数化声学录音室 (宽声场 3D ISM + Eyring RT60)</h2>
             <span id="studioSummaryBadge" class="muted mono">22.7 m² · RT60 0.21s</span>
           </div>
           <div class="grid-2">
@@ -266,7 +274,7 @@
         <div class="card stack" style="gap:8px;">
           <div class="row between">
             <h3>实时目标频响曲线 &amp; 音频频谱</h3>
-            <span id="preampReadout" class="muted mono">Preamp: -2.6 dB</span>
+            <span id="preampReadout" class="muted mono">Preamp: -2.5 dB</span>
           </div>
           <canvas id="frCanvas" style="height:210px;"></canvas>
         </div>
@@ -274,7 +282,7 @@
         <div class="card stack" style="gap:8px;">
           <div class="row between">
             <h3 id="stageTitle">传奇耳机声场示意图</h3>
-            <span id="stageHint" class="muted">大耳声场 / 木碗微共振</span>
+            <span id="stageHint" class="muted">宽声场 M/S + 去相关空间光晕</span>
           </div>
           <canvas id="roomCanvas" style="height:225px;"></canvas>
         </div>
@@ -285,115 +293,106 @@
   </div>
 
   <script>
+    // Refined AirPods Pro 3 compensation: open, transparent, never nasal or narrow
     const APP3_TO_DF_FILTERS = [
-      { type: "lowshelf",  freq: 85,    gain: -3.4, q: 0.71 },
-      { type: "peaking",   freq: 165,   gain: -1.6, q: 1.15 },
-      { type: "peaking",   freq: 420,   gain: +0.9, q: 1.30 },
-      { type: "peaking",   freq: 1150,  gain: -0.8, q: 1.40 },
-      { type: "peaking",   freq: 2850,  gain: +2.1, q: 1.65 },
-      { type: "peaking",   freq: 5800,  gain: -2.4, q: 2.80 },
-      { type: "peaking",   freq: 8400,  gain: +1.5, q: 2.40 },
-      { type: "highshelf", freq: 11500, gain: -1.8, q: 0.85 },
+      { type: "lowshelf",  freq: 82,    gain: -2.6, q: 0.71 },
+      { type: "peaking",   freq: 170,   gain: -1.4, q: 1.15 },
+      { type: "peaking",   freq: 450,   gain: +0.6, q: 1.30 },
+      { type: "peaking",   freq: 2900,  gain: +1.1, q: 1.70 },
+      { type: "peaking",   freq: 5800,  gain: -1.5, q: 2.80 },
+      { type: "peaking",   freq: 8400,  gain: +1.2, q: 2.40 },
+      { type: "highshelf", freq: 12000, gain: +0.4, q: 0.80 },
     ];
 
     const HEADPHONE_MUSEUM = {
       hd800s: {
         name: "Sennheiser HD 800 S",
         tag: "开放式声场怪兽",
-        desc: "2 kHz 声场纵深凹 + 5.6 kHz 解析峰 + 倾斜大单元跨耳 Crossfeed",
+        desc: "超宽 M/S 声场扩展 + 2 kHz 纵深凹 + 5.6 kHz 解析峰 + 开放式空气光晕",
         filters: [
-          { type: "lowshelf",  freq: 65,    gain: -1.8, q: 0.75 },
-          { type: "peaking",   freq: 120,   gain: +1.2, q: 1.00 },
-          { type: "peaking",   freq: 1950,  gain: -2.6, q: 1.50 },
-          { type: "peaking",   freq: 3400,  gain: +1.1, q: 1.80 },
-          { type: "peaking",   freq: 5600,  gain: +3.1, q: 3.20 },
-          { type: "highshelf", freq: 10500, gain: +1.6, q: 0.80 },
+          { type: "lowshelf",  freq: 65,    gain: -1.6, q: 0.75 },
+          { type: "peaking",   freq: 120,   gain: +1.0, q: 1.00 },
+          { type: "peaking",   freq: 1950,  gain: -2.8, q: 1.45 },
+          { type: "peaking",   freq: 3400,  gain: +1.0, q: 1.80 },
+          { type: "peaking",   freq: 5600,  gain: +2.8, q: 3.00 },
+          { type: "highshelf", freq: 10500, gain: +2.0, q: 0.75 },
         ],
-        crossfeed: { level: 0.14, delayMs: 0.26, lpHz: 2100 },
-        cup: null,
+        widthBase: 1.34,
+        spaceMode: "open_wide",
         tubeDb: -120,
       },
       he90: {
         name: "Sennheiser HE 90 (大奥一代)",
         tag: "传奇静电 + 胆放",
-        desc: "温润丝滑中频 + 飘逸静电空气感 + HEV 90 电子管 -62 dB 偶次谐波",
+        desc: "开阔飘逸静电声场 + 温润丝滑中频 + HEV 90 电子管 -62 dB 偶次谐波",
         filters: [
           { type: "lowshelf",  freq: 75,    gain: +0.8, q: 0.72 },
-          { type: "peaking",   freq: 240,   gain: +1.1, q: 1.05 },
-          { type: "peaking",   freq: 1600,  gain: -1.0, q: 1.40 },
-          { type: "peaking",   freq: 3100,  gain: +0.7, q: 1.70 },
-          { type: "peaking",   freq: 6200,  gain: -0.9, q: 2.20 },
-          { type: "highshelf", freq: 11000, gain: +2.2, q: 0.75 },
+          { type: "peaking",   freq: 240,   gain: +1.0, q: 1.05 },
+          { type: "peaking",   freq: 1650,  gain: -1.2, q: 1.40 },
+          { type: "peaking",   freq: 3100,  gain: +0.6, q: 1.70 },
+          { type: "peaking",   freq: 6200,  gain: -0.8, q: 2.20 },
+          { type: "highshelf", freq: 11000, gain: +2.4, q: 0.75 },
         ],
-        crossfeed: { level: 0.11, delayMs: 0.22, lpHz: 2400 },
-        cup: null,
+        widthBase: 1.24,
+        spaceMode: "open_electrostat",
         tubeDb: -62,
       },
       he1: {
         name: "Sennheiser HE 1 (大奥二代)",
         tag: "终极参考旗舰",
-        desc: "20 Hz 平直极低频 + 贵气从容上中频 + -68 dB 极净电子管微暖",
+        desc: "20 Hz 平直极低频 + 全息开阔声场 + 贵气上中频 + -68 dB 微胆味",
         filters: [
-          { type: "lowshelf",  freq: 90,    gain: +2.4, q: 0.71 },
-          { type: "peaking",   freq: 210,   gain: +0.5, q: 1.10 },
-          { type: "peaking",   freq: 2200,  gain: -0.9, q: 1.50 },
-          { type: "peaking",   freq: 4200,  gain: +0.6, q: 2.00 },
-          { type: "highshelf", freq: 10000, gain: +1.8, q: 0.78 },
+          { type: "lowshelf",  freq: 90,    gain: +2.2, q: 0.71 },
+          { type: "peaking",   freq: 210,   gain: +0.4, q: 1.10 },
+          { type: "peaking",   freq: 2200,  gain: -1.1, q: 1.50 },
+          { type: "peaking",   freq: 4200,  gain: +0.7, q: 2.00 },
+          { type: "highshelf", freq: 10000, gain: +2.0, q: 0.78 },
         ],
-        crossfeed: { level: 0.10, delayMs: 0.21, lpHz: 2500 },
-        cup: null,
+        widthBase: 1.22,
+        spaceMode: "open_electrostat",
         tubeDb: -68,
       },
       sony_r10_bass_light: {
         name: "Sony MDR-R10 (少低频版)",
         tag: "动圈之王 · 榉木腔体",
-        desc: "空灵毒人中频 + 1.3–3.9 ms 榉木木碗厅堂微共振，弦乐人声绝配",
+        desc: "空灵毒人中频 + 左右不对称榉木木碗厅堂微混响，立体脱头感极强",
         filters: [
-          { type: "lowshelf",  freq: 80,   gain: -3.2, q: 0.75 },
+          { type: "lowshelf",  freq: 80,   gain: -2.8, q: 0.75 },
           { type: "peaking",   freq: 180,  gain: +0.8, q: 1.10 },
-          { type: "peaking",   freq: 850,  gain: +2.3, q: 1.25 },
-          { type: "peaking",   freq: 2100, gain: +1.6, q: 1.55 },
-          { type: "peaking",   freq: 4800, gain: -1.8, q: 2.10 },
-          { type: "highshelf", freq: 9500, gain: +1.4, q: 0.85 },
+          { type: "peaking",   freq: 850,  gain: +2.1, q: 1.25 },
+          { type: "peaking",   freq: 2100, gain: +1.3, q: 1.55 },
+          { type: "peaking",   freq: 4800, gain: -1.6, q: 2.10 },
+          { type: "highshelf", freq: 9500, gain: +1.8, q: 0.85 },
         ],
-        crossfeed: { level: 0.06, delayMs: 0.19, lpHz: 1700 },
-        cup: [
-          { delayMs: 1.35, gain: 0.11,   lpHz: 2600 },
-          { delayMs: 2.45, gain: -0.075, lpHz: 2100 },
-          { delayMs: 3.85, gain: 0.052,  lpHz: 1650 },
-        ],
+        widthBase: 1.18,
+        spaceMode: "wood_cup",
         tubeDb: -74,
       },
       sony_r10_bass_heavy: {
         name: "Sony MDR-R10 (多低频版)",
         tag: "后期版 · 丰润木味",
-        desc: "保留传奇榉木厅堂中频光泽，同时补足温厚饱满的低频氛围",
+        desc: "保留传奇榉木厅堂宽广中频光泽，同时补足温厚饱满的低频氛围",
         filters: [
-          { type: "lowshelf",  freq: 95,   gain: +2.6, q: 0.72 },
-          { type: "peaking",   freq: 190,  gain: +1.5, q: 1.05 },
-          { type: "peaking",   freq: 880,  gain: +2.1, q: 1.25 },
-          { type: "peaking",   freq: 2150, gain: +1.4, q: 1.55 },
-          { type: "peaking",   freq: 5000, gain: -1.6, q: 2.00 },
-          { type: "highshelf", freq: 9800, gain: +1.5, q: 0.85 },
+          { type: "lowshelf",  freq: 95,   gain: +2.4, q: 0.72 },
+          { type: "peaking",   freq: 190,  gain: +1.3, q: 1.05 },
+          { type: "peaking",   freq: 880,  gain: +1.9, q: 1.25 },
+          { type: "peaking",   freq: 2150, gain: +1.2, q: 1.55 },
+          { type: "peaking",   freq: 5000, gain: -1.4, q: 2.00 },
+          { type: "highshelf", freq: 9800, gain: +1.8, q: 0.85 },
         ],
-        crossfeed: { level: 0.06, delayMs: 0.19, lpHz: 1700 },
-        cup: [
-          { delayMs: 1.35, gain: 0.115,  lpHz: 2500 },
-          { delayMs: 2.50, gain: -0.078, lpHz: 2000 },
-          { delayMs: 3.90, gain: 0.055,  lpHz: 1600 },
-        ],
+        widthBase: 1.18,
+        spaceMode: "wood_cup",
         tubeDb: -72,
       },
       neutral_reference: {
         name: "AirPods Pro 3 纯净参考",
         tag: "B&K 5128 扩散场拉平",
-        desc: "去掉 APP3 原厂 V 型音染，还原干净中性参考曲线",
+        desc: "保留原声完整立体声宽度，仅做干净中性频响校准",
         filters: [
-          { type: "lowshelf",  freq: 105,  gain: +1.8, q: 0.71 },
-          { type: "highshelf", freq: 8000, gain: -0.6, q: 0.71 },
+          { type: "lowshelf",  freq: 105,  gain: +1.4, q: 0.71 },
         ],
-        crossfeed: { level: 0, delayMs: 0, lpHz: 2000 },
-        cup: null,
+        widthBase: 1.04,
+        spaceMode: "none",
         tubeDb: -120,
       },
     };
@@ -406,7 +405,7 @@
           { type: "peaking", freq: 55, gain: +0.4, q: 1.4 },
           { type: "peaking", freq: 3200, gain: -0.3, q: 2.0 },
         ],
-        offAxisCutoff: 6500,
+        offAxisCutoff: 6800,
       },
       neumann_kh120ii: {
         name: "Neumann KH 120 II",
@@ -415,7 +414,7 @@
           { type: "peaking", freq: 75, gain: +0.5, q: 1.3 },
           { type: "peaking", freq: 1800, gain: +0.3, q: 1.8 },
         ],
-        offAxisCutoff: 5400,
+        offAxisCutoff: 5600,
       },
       yamaha_ns10m: {
         name: "Yamaha NS-10M",
@@ -426,7 +425,7 @@
           { type: "peaking", freq: 3600, gain: +1.5, q: 1.8 },
           { type: "highshelf", freq: 10500, gain: -2.5, q: 0.8 },
         ],
-        offAxisCutoff: 4000,
+        offAxisCutoff: 4200,
       },
       atc_scm25a: {
         name: "ATC SCM25A Pro",
@@ -437,7 +436,7 @@
           { type: "peaking", freq: 2800, gain: +0.4, q: 1.6 },
           { type: "highshelf", freq: 11000, gain: -0.7, q: 0.8 },
         ],
-        offAxisCutoff: 5800,
+        offAxisCutoff: 6000,
       },
     };
 
@@ -482,6 +481,7 @@
       speakerKey: "genelec_8351b",
       treatmentKey: "pro_mastering_room",
       roomL: 5.4, roomW: 4.2, roomH: 2.9, headYaw: 0,
+      widthPct: 125,
       cal6k: 0, cal8k: 0, cal10k: 0,
       sourceType: "demo",
       isPlaying: false,
@@ -489,10 +489,13 @@
     };
 
     let ctx = null, sourceBus = null, bypassGain = null, wetGain = null, masterGain = null, analyser = null;
-    let hpInputGain = null, hpEqNodes = [], hpDirectGain = null;
-    let hpXfDelayL = null, hpXfDelayR = null, hpXfLpL = null, hpXfLpR = null, hpXfGainL = null, hpXfGainR = null;
-    let hpCupConv = null, hpTubeShaper = null, hpDcBlocker = null;
+    // M/S Stereo Width Engine (shared post-stage so both Headphone & Studio have wide, airy separation)
+    let msMidGain = null, msSideGain = null;
+    // Headphone Museum Chain
+    let hpInputGain = null, hpEqNodes = [], hpSpaceConv = null, hpTubeShaper = null, hpDcBlocker = null;
+    // Studio 2x2 Matrix Convolver
     let stInputGain = null, stConvL = null, stConvR = null, stEqNodes = [];
+    // Sources
     let demoBuffer = null, demoSource = null, demoStartTime = 0, demoOffset = 0;
     let pinkBuffer = null, pinkSource = null, fileMediaNode = null;
     const fileAudioEl = document.getElementById("fileAudioEl");
@@ -505,15 +508,16 @@
       bypassGain = ctx.createGain();
       wetGain = ctx.createGain();
       masterGain = ctx.createGain();
-      masterGain.gain.value = 0.8;
+      masterGain.gain.value = 0.85;
       analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       analyser.smoothingTimeConstant = 0.78;
 
+      // Loudness-matched Bypass path (-3.2 dB so Bypass isn't unfairly louder than DSP)
       sourceBus.connect(bypassGain);
       bypassGain.connect(masterGain);
 
-      // Headphone Museum Chain
+      // --- 1. Headphone Museum Chain (NO mono-izing crossfeed!) ---
       hpInputGain = ctx.createGain();
       sourceBus.connect(hpInputGain);
       hpEqNodes = [];
@@ -523,27 +527,15 @@
         bq.type = "peaking"; bq.gain.value = 0;
         prev.connect(bq); hpEqNodes.push(bq); prev = bq;
       }
-      const hpSplitter = ctx.createChannelSplitter(2);
-      const hpMerger = ctx.createChannelMerger(2);
-      const dirL = ctx.createGain(), dirR = ctx.createGain();
-      hpDirectGain = { l: dirL, r: dirR };
-      hpXfDelayL = ctx.createDelay(0.01); hpXfDelayR = ctx.createDelay(0.01);
-      hpXfLpL = ctx.createBiquadFilter(); hpXfLpL.type = "lowpass";
-      hpXfLpR = ctx.createBiquadFilter(); hpXfLpR.type = "lowpass";
-      hpXfGainL = ctx.createGain(); hpXfGainR = ctx.createGain();
-
-      prev.connect(hpSplitter);
-      hpSplitter.connect(dirL, 0); hpSplitter.connect(dirR, 1);
-      dirL.connect(hpMerger, 0, 0); dirR.connect(hpMerger, 0, 1);
-      hpSplitter.connect(hpXfDelayL, 0); hpXfDelayL.connect(hpXfLpL); hpXfLpL.connect(hpXfGainL); hpXfGainL.connect(hpMerger, 0, 1);
-      hpSplitter.connect(hpXfDelayR, 1); hpXfDelayR.connect(hpXfLpR); hpXfLpR.connect(hpXfGainR); hpXfGainR.connect(hpMerger, 0, 0);
-
-      hpCupConv = ctx.createConvolver(); hpCupConv.normalize = false;
+      // Decorrelated stereo space / wood-cup micro-reflection convolver
+      hpSpaceConv = ctx.createConvolver(); hpSpaceConv.normalize = false;
       hpTubeShaper = ctx.createWaveShaper(); hpTubeShaper.oversample = "2x";
       hpDcBlocker = ctx.createBiquadFilter(); hpDcBlocker.type = "highpass"; hpDcBlocker.frequency.value = 10;
-      hpMerger.connect(hpCupConv); hpCupConv.connect(hpTubeShaper); hpTubeShaper.connect(hpDcBlocker); hpDcBlocker.connect(wetGain);
+      prev.connect(hpSpaceConv);
+      hpSpaceConv.connect(hpTubeShaper);
+      hpTubeShaper.connect(hpDcBlocker);
 
-      // True-Stereo 2x2 Virtual Studio Chain
+      // --- 2. True-Stereo 2x2 Virtual Studio Chain ---
       stInputGain = ctx.createGain();
       sourceBus.connect(stInputGain);
       const stSplitter = ctx.createChannelSplitter(2);
@@ -572,8 +564,54 @@
         bq.type = "peaking"; bq.gain.value = 0;
         stPrev.connect(bq); stEqNodes.push(bq); stPrev = bq;
       }
-      stPrev.connect(wetGain);
 
+      // --- 3. Zero-Latency Mid/Side Stereo Stage Expander (keeps sub-bass <140Hz rock-solid) ---
+      const wetBus = ctx.createGain();
+      hpDcBlocker.connect(wetBus);
+      stPrev.connect(wetBus);
+
+      const msSplit = ctx.createChannelSplitter(2);
+      const msMerge = ctx.createChannelMerger(2);
+      wetBus.connect(msSplit);
+
+      // Mid = 0.5*L + 0.5*R
+      const midSum = ctx.createGain();
+      const lToMid = ctx.createGain(); lToMid.gain.value = 0.5;
+      const rToMid = ctx.createGain(); rToMid.gain.value = 0.5;
+      msSplit.connect(lToMid, 0); msSplit.connect(rToMid, 1);
+      lToMid.connect(midSum); rToMid.connect(midSum);
+
+      msMidGain = ctx.createGain(); msMidGain.gain.value = 1.0;
+      midSum.connect(msMidGain);
+
+      // Side = 0.5*L - 0.5*R -> HPF 140Hz (keeps bass centered) -> msSideGain
+      const sideSum = ctx.createGain();
+      const lToSide = ctx.createGain(); lToSide.gain.value = 0.5;
+      const rToSide = ctx.createGain(); rToSide.gain.value = -0.5;
+      msSplit.connect(lToSide, 0); msSplit.connect(rToSide, 1);
+      lToSide.connect(sideSum); rToSide.connect(sideSum);
+
+      const sideLowKeep = ctx.createBiquadFilter(); sideLowKeep.type = "lowpass"; sideLowKeep.frequency.value = 140;
+      const sideHighExp = ctx.createBiquadFilter(); sideHighExp.type = "highpass"; sideHighExp.frequency.value = 140;
+      msSideGain = ctx.createGain(); msSideGain.gain.value = 1.25;
+      sideSum.connect(sideLowKeep);
+      sideSum.connect(sideHighExp);
+      sideHighExp.connect(msSideGain);
+
+      const sideTotal = ctx.createGain();
+      sideLowKeep.connect(sideTotal);
+      msSideGain.connect(sideTotal);
+
+      const sideNeg = ctx.createGain(); sideNeg.gain.value = -1.0;
+      sideTotal.connect(sideNeg);
+
+      // Reconstruct: L = Mid + Side, R = Mid - Side
+      msMidGain.connect(msMerge, 0, 0);
+      sideTotal.connect(msMerge, 0, 0);
+      msMidGain.connect(msMerge, 0, 1);
+      sideNeg.connect(msMerge, 0, 1);
+
+      msMerge.connect(wetGain);
       wetGain.connect(masterGain);
       masterGain.connect(analyser);
       analyser.connect(ctx.destination);
@@ -582,6 +620,57 @@
       pinkBuffer = createPinkNoiseBuffer(ctx);
       updateRoutingAndDSP(true);
       document.getElementById("engineStatus").textContent = `运行中 · ${Math.round(ctx.sampleRate / 1000)} kHz`;
+    }
+
+    // Build decorrelated stereo space / wood-cup micro-reflection IR (NEVER collapses stereo!)
+    function buildHeadphoneSpaceBuffer(audioCtx, spaceMode) {
+      const fs = audioCtx.sampleRate;
+      const len = spaceMode === "none" ? 64 : 2048;
+      const buf = audioCtx.createBuffer(2, len, fs);
+      const irL = buf.getChannelData(0);
+      const irR = buf.getChannelData(1);
+      irL[0] = 1.0;
+      irR[0] = 1.0;
+
+      if (spaceMode === "none") return buf;
+
+      function addTap(arr, delayMs, gain, lpHz) {
+        const idx = Math.round((delayMs / 1000) * fs);
+        if (idx < 1 || idx >= len - 24) return;
+        const p = Math.exp(-1 / (fs / (2 * Math.PI * lpHz)));
+        let norm = 0;
+        for (let k = 0; k < 20; k++) norm += (1 - p) * Math.pow(p, k);
+        for (let k = 0; k < 20 && idx + k < len; k++) {
+          arr[idx + k] += gain * (((1 - p) * Math.pow(p, k)) / norm);
+        }
+      }
+
+      if (spaceMode === "open_wide") {
+        // HD 800 S: ultra-subtle decorrelated open-back air halo (asymmetric L/R delays = wide externalization)
+        addTap(irL, 7.2,  +0.045, 5200);
+        addTap(irR, 8.9,  -0.045, 5000);
+        addTap(irL, 14.5, -0.030, 3800);
+        addTap(irR, 16.8, +0.030, 3600);
+        addTap(irL, 23.0, +0.018, 2800);
+        addTap(irR, 26.2, -0.018, 2700);
+      } else if (spaceMode === "open_electrostat") {
+        // HE 90 / HE 1: delicate electrostatic open-baffle air halo
+        addTap(irL, 6.4,  +0.035, 6500);
+        addTap(irR, 7.8,  -0.035, 6200);
+        addTap(irL, 12.8, -0.022, 4800);
+        addTap(irR, 15.1, +0.022, 4600);
+      } else if (spaceMode === "wood_cup") {
+        // Sony MDR-R10: asymmetric Zelkova wood-cup early reflections (1.3-4.2ms + subtle hall bloom)
+        addTap(irL, 1.35, +0.095, 2600);
+        addTap(irR, 1.58, +0.095, 2500);
+        addTap(irL, 2.55, -0.065, 2100);
+        addTap(irR, 2.85, -0.065, 2000);
+        addTap(irL, 3.95, +0.045, 1700);
+        addTap(irR, 4.30, +0.045, 1650);
+        addTap(irL, 11.2, +0.032, 3200);
+        addTap(irR, 13.4, -0.032, 3100);
+      }
+      return buf;
     }
 
     function createMusicalDemoBuffer(audioCtx) {
@@ -601,7 +690,7 @@
           const env = Math.min(lt / 0.025, 1.0) * Math.exp(-lt * 0.72);
           for (let k = 0; k < notes.length; k++) {
             const f = notes[k];
-            const pan = -0.6 + 1.2 * (k / (notes.length - 1));
+            const pan = -0.82 + 1.64 * (k / (notes.length - 1));
             const v = (
               0.68 * Math.sin(2 * Math.PI * f * lt) +
               0.22 * Math.sin(4 * Math.PI * f * lt) * Math.exp(-lt * 1.4) +
@@ -628,7 +717,7 @@
         }
         const hLen = Math.floor(0.055 * fs);
         let prevN = 0;
-        const lP = beat % 2 === 0 ? 0.85 : 0.25, rP = beat % 2 === 0 ? 0.25 : 0.85;
+        const lP = beat % 2 === 0 ? 0.92 : 0.15, rP = beat % 2 === 0 ? 0.15 : 0.92;
         for (let j = 0; j < hLen && bIdx + j < n; j++) {
           const cur = rand();
           const hp = (cur - prevN) * 0.5 * Math.exp(-(j / fs) * 55) * 0.14;
@@ -733,28 +822,6 @@
       return curve;
     }
 
-    function buildCupConvolverBuffer(audioCtx, cupSpecs) {
-      const fs = audioCtx.sampleRate, len = 512;
-      const buf = audioCtx.createBuffer(2, len, fs);
-      const ir = new Float32Array(len);
-      ir[0] = 1.0;
-      if (cupSpecs && cupSpecs.length) {
-        let e2 = 1.0;
-        for (const { delayMs, gain, lpHz } of cupSpecs) {
-          e2 += gain * gain;
-          const idx = Math.round((delayMs / 1000) * fs);
-          const p = Math.exp(-1 / (fs / (2 * Math.PI * lpHz)));
-          let norm = 0;
-          for (let k = 0; k < 16; k++) norm += (1 - p) * Math.pow(p, k);
-          for (let k = 0; k < 16 && idx + k < len; k++) ir[idx + k] += gain * (((1 - p) * Math.pow(p, k)) / norm);
-        }
-        const s = 1 / Math.sqrt(e2);
-        for (let i = 0; i < len; i++) ir[i] *= s;
-      }
-      buf.getChannelData(0).set(ir); buf.getChannelData(1).set(ir);
-      return buf;
-    }
-
     function computeEyringRT60(L, W, H, tr) {
       const V = L * W * H;
       const areas = [W * H, W * H, L * H, L * H, L * W, L * W];
@@ -769,17 +836,19 @@
       });
     }
 
+    // Wide-Stage Virtual Studio BRIR: strong realistic head-shadow ILD so L & R stay wide and externalized!
     function generateStudioBrirJS(fs = 48000) {
       const L = state.roomL, W = state.roomW, H = state.roomH;
       const tr = TREATMENTS[state.treatmentKey], spk = SPEAKERS[state.speakerKey];
       const rt60 = computeEyringRT60(L, W, H, tr);
       const irLen = Math.round(Math.min(Math.max(Math.max(...rt60) * 1.35 + 0.10, 0.35), 1.25) * fs);
       const earZ = Math.min(1.22, H * 0.45);
-      const lis = [W * 0.5, L * 0.62, earZ];
-      const tri = Math.min(W * 0.48, L * 0.38, 2.25);
-      const spkY = Math.max(0.55, lis[1] - (tri * Math.sqrt(3)) / 2);
-      const spkL = [W * 0.5 - tri * 0.5, spkY, earZ];
-      const spkR = [W * 0.5 + tri * 0.5, spkY, earZ];
+      const lis = [W * 0.5, L * 0.60, earZ];
+      // Wide mastering monitor spread (~±38 deg) for spacious stereo separation on headphones
+      const tri = Math.min(W * 0.64, L * 0.46, 2.75);
+      const spkY = Math.max(0.55, lis[1] - tri * 0.68);
+      const spkL = [Math.max(0.35, W * 0.5 - tri * 0.55), spkY, earZ];
+      const spkR = [Math.min(W - 0.35, W * 0.5 + tri * 0.55), spkY, earZ];
       const yawRad = (state.headYaw * Math.PI) / 180, c = 343.0, headR = 0.0875, orderMax = 3;
 
       function addTap(arr, exactDelay, amp, lpfHz) {
@@ -825,13 +894,16 @@
               const itdMag = absAz <= Math.PI / 2 ? (headR/c)*(absAz+Math.sin(absAz)) : (headR/c)*(Math.PI-absAz+Math.sin(absAz));
               const itd = Math.sin(az) >= 0 ? itdMag : -itdMag;
               const dl = itd > 0 ? itd : 0, dr = itd < 0 ? -itd : 0;
-              const sinAz = Math.sin(az), cosAz = Math.cos(az), fbDb = -3.0 * Math.max(0, -cosAz);
-              const gl = Math.pow(10, (-6.5*Math.max(0,sinAz)+1.5*Math.max(0,-sinAz)+fbDb)/20);
-              const gr = Math.pow(10, (-6.5*Math.max(0,-sinAz)+1.5*Math.max(0,sinAz)+fbDb)/20);
-              const lpfL = sinAz > 0 ? 15500*(0.24+0.76*(1-sinAz)) : 16500;
-              const lpfR = sinAz < 0 ? 15500*(0.24+0.76*(1+sinAz)) : 16500;
 
-              let gain = dDist / dist, wallCut = 17500;
+              // Strong realistic head-shadow ILD (-12 dB contralateral, +2 dB ipsilateral)
+              // Prevents L/R from collapsing into mono center!
+              const sinAz = Math.sin(az), cosAz = Math.cos(az), fbDb = -3.2 * Math.max(0, -cosAz);
+              const gl = Math.pow(10, (-12.5 * Math.max(0, sinAz) + 2.2 * Math.max(0, -sinAz) + fbDb) / 20);
+              const gr = Math.pow(10, (-12.5 * Math.max(0, -sinAz) + 2.2 * Math.max(0, sinAz) + fbDb) / 20);
+              const lpfL = sinAz > 0 ? Math.max(1800, 14000 * (1 - 0.82 * sinAz)) : 17500;
+              const lpfR = sinAz < 0 ? Math.max(1800, 14000 * (1 + 0.82 * sinAz)) : 17500;
+
+              let gain = dDist / dist, wallCut = 18000;
               if (ord > 0) {
                 const hf = Math.floor(Math.abs(iy)/2) + (iy < 0 && Math.abs(iy)%2===1 ? 1 : 0);
                 const hb = Math.abs(iy) - hf;
@@ -855,11 +927,11 @@
         let dirE = 0;
         for (let i = 0; i < Math.min(2048, irLen); i++) dirE += earL[i]*earL[i] + earR[i]*earR[i];
         dirE = Math.sqrt(0.5 * dirE) + 1e-12;
-        const tailTargetE = dirE * Math.min(Math.max(0.28 * Math.sqrt(rt60[3] / 0.22), 0.12), 0.65);
+        const tailTargetE = dirE * Math.min(Math.max(0.24 * Math.sqrt(rt60[3] / 0.22), 0.10), 0.55);
 
         let s = seedInit >>> 0;
         const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s / 4294967296) * 2 - 1; };
-        const onsetS = 0.045, tauMid = Math.max(rt60[3] / 6.907755, 0.025);
+        const onsetS = 0.042, tauMid = Math.max(rt60[3] / 6.907755, 0.025);
         for (const ear of [earL, earR]) {
           const tail = new Float64Array(irLen);
           let lp = 0, tE = 0;
@@ -867,7 +939,7 @@
             const t = i / fs;
             if (t < onsetS) continue;
             const envIn = Math.min((t - onsetS) / 0.025, 1.0);
-            lp = lp * 0.62 + rnd() * 0.38;
+            lp = lp * 0.58 + rnd() * 0.42;
             const v = lp * envIn * envIn * Math.exp(-(t - onsetS) / tauMid);
             tail[i] = v; tE += v * v;
           }
@@ -881,7 +953,7 @@
       const [rl, rr] = renderOne(spkR, 142);
       let eL = 0, eR = 0;
       for (let i = 0; i < irLen; i++) { eL += ll[i]*ll[i]+rl[i]*rl[i]; eR += lr[i]*lr[i]+rr[i]*rr[i]; }
-      const norm = 0.72 / Math.max(0.5 * (Math.sqrt(eL) + Math.sqrt(eR)), 1e-9);
+      const norm = 0.88 / Math.max(0.5 * (Math.sqrt(eL) + Math.sqrt(eR)), 1e-9);
       const fadeN = Math.min(Math.floor(0.02 * fs), Math.floor(irLen / 10));
       const fLL = new Float32Array(irLen), fLR = new Float32Array(irLen), fRL = new Float32Array(irLen), fRR = new Float32Array(irLen);
       for (let i = 0; i < irLen; i++) {
@@ -915,9 +987,15 @@
       document.getElementById("preampReadout").textContent = `Preamp: ${preampDb.toFixed(2)} dB`;
 
       const hp = HEADPHONE_MUSEUM[state.hpKey];
+      const userWidthScale = state.widthPct / 100;
+      const effectiveWidth = state.mode === "headphone" ? hp.widthBase * (userWidthScale / 1.25) : userWidthScale;
+
       document.getElementById("hpBadge").textContent = hp.name;
-      document.getElementById("hpInfoCrossfeed").textContent = hp.crossfeed.level > 0 ? `${Math.round(hp.crossfeed.level*100)}% · ${hp.crossfeed.delayMs} ms` : "关闭";
-      document.getElementById("hpInfoCup").textContent = hp.cup ? "榉木 1.3–3.9 ms" : "开放/无染";
+      document.getElementById("hpInfoCrossfeed").textContent = `M/S ${Math.round(effectiveWidth * 100)}%`;
+      document.getElementById("hpInfoCup").textContent =
+        hp.spaceMode === "wood_cup" ? "榉木不对称 1.3–4.3ms" :
+        hp.spaceMode === "open_wide" ? "开放式大耳空气光晕" :
+        hp.spaceMode === "open_electrostat" ? "静电开放式空间光晕" : "关闭 (纯净直通)";
       document.getElementById("hpInfoTube").textContent = hp.tubeDb > -110 ? `2次谐波 ${hp.tubeDb} dB` : "无";
 
       const tr = TREATMENTS[state.treatmentKey];
@@ -932,23 +1010,21 @@
       if (ctx) {
         const now = ctx.currentTime;
         const preampLin = Math.pow(10, preampDb / 20);
-        bypassGain.gain.setTargetAtTime(state.bypass ? 1.0 : 0.0, now, 0.015);
+        // Loudness-matched Bypass so A/B comparison is 100% fair!
+        const bypassMatchLin = Math.pow(10, Math.min(preampDb, -2.5) / 20);
+        bypassGain.gain.setTargetAtTime(state.bypass ? bypassMatchLin : 0.0, now, 0.015);
         wetGain.gain.setTargetAtTime(state.bypass ? 0.0 : 1.0, now, 0.015);
+
+        // Apply M/S Stage Width (keep total energy balanced)
+        const midGain = 1.0 / Math.sqrt(0.5 + 0.5 * effectiveWidth * effectiveWidth);
+        msMidGain.gain.setTargetAtTime(midGain, now, 0.015);
+        msSideGain.gain.setTargetAtTime(effectiveWidth * midGain, now, 0.015);
 
         if (state.mode === "headphone") {
           hpInputGain.gain.setTargetAtTime(preampLin, now, 0.015);
           stInputGain.gain.setTargetAtTime(0.0, now, 0.015);
           applyFilterListToNodes(hpEqNodes, activeFilters);
-          const xf = hp.crossfeed, norm = xf.level > 0 ? 1 / (1 + 0.5 * xf.level) : 1.0;
-          hpDirectGain.l.gain.setTargetAtTime(norm, now, 0.015);
-          hpDirectGain.r.gain.setTargetAtTime(norm, now, 0.015);
-          hpXfDelayL.delayTime.setTargetAtTime(xf.delayMs / 1000, now, 0.015);
-          hpXfDelayR.delayTime.setTargetAtTime(xf.delayMs / 1000, now, 0.015);
-          hpXfLpL.frequency.setTargetAtTime(xf.lpHz, now, 0.015);
-          hpXfLpR.frequency.setTargetAtTime(xf.lpHz, now, 0.015);
-          hpXfGainL.gain.setTargetAtTime(xf.level * norm, now, 0.015);
-          hpXfGainR.gain.setTargetAtTime(xf.level * norm, now, 0.015);
-          hpCupConv.buffer = buildCupConvolverBuffer(ctx, hp.cup);
+          hpSpaceConv.buffer = buildHeadphoneSpaceBuffer(ctx, hp.spaceMode);
           hpTubeShaper.curve = buildTubeCurve(hp.tubeDb);
         } else {
           hpInputGain.gain.setTargetAtTime(0.0, now, 0.015);
@@ -1073,8 +1149,7 @@
         canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
       }
       const g = canvas.getContext("2d");
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, w, h);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
       const col = getThemeColors();
       const padL = 34, padR = 12, padT = 14, padB = 22, pw = w - padL - padR, ph = h - padT - padB;
       const xOfF = (f) => padL + (Math.log10(f / 20) / Math.log10(1000)) * pw;
@@ -1128,11 +1203,12 @@
       const col = getThemeColors();
 
       if (state.mode === "headphone") {
-        const cx = w / 2, cy = h / 2 + 12, hp = HEADPHONE_MUSEUM[state.hpKey];
-        const stageR = Math.min(w, h) * (0.28 + hp.crossfeed.level * 1.1);
-        g.beginPath(); g.arc(cx, cy, stageR, Math.PI * 1.12, Math.PI * 1.88);
+        const cx = w / 2, cy = h / 2 + 16, hp = HEADPHONE_MUSEUM[state.hpKey];
+        const effW = hp.widthBase * (state.widthPct / 125);
+        const stageR = Math.min(w, h) * Math.min(0.46, 0.24 * effW);
+        g.beginPath(); g.arc(cx, cy, stageR, Math.PI * 1.05, Math.PI * 1.95);
         g.strokeStyle = col.chart1; g.lineWidth = 2.5; g.stroke();
-        if (hp.cup) {
+        if (hp.spaceMode === "wood_cup") {
           g.beginPath(); g.arc(cx, cy, stageR * 0.72, 0, Math.PI * 2);
           g.setLineDash([4, 4]); g.strokeStyle = col.chart3; g.lineWidth = 1.6; g.stroke(); g.setLineDash([]);
         }
@@ -1140,11 +1216,11 @@
         g.fillStyle = col.border; g.fill(); g.strokeStyle = col.fg; g.lineWidth = 1.5; g.stroke();
         g.beginPath(); g.moveTo(cx - 5, cy - 17); g.lineTo(cx, cy - 25); g.lineTo(cx + 5, cy - 17);
         g.fillStyle = col.fg; g.fill();
-        for (const [px, py, lbl] of [[cx - stageR*0.78, cy - stageR*0.55, "L"], [cx + stageR*0.78, cy - stageR*0.55, "R"]]) {
+        for (const [px, py, lbl] of [[cx - stageR*0.86, cy - stageR*0.42, "L"], [cx + stageR*0.86, cy - stageR*0.42, "R"]]) {
           g.beginPath(); g.arc(px, py, 9, 0, Math.PI * 2); g.fillStyle = col.chart1; g.fill();
           g.fillStyle = col.fg; g.font = "12px monospace"; g.fillText(lbl, px - 4, py - 13);
         }
-        g.fillStyle = col.muted; g.font = "12px sans-serif"; g.fillText(hp.name, 12, 18);
+        g.fillStyle = col.muted; g.font = "12px sans-serif"; g.fillText(`${hp.name} · 声场 ${Math.round(effW*100)}%`, 12, 18);
         return;
       }
 
@@ -1163,10 +1239,11 @@
         g.globalAlpha = 1.0;
       }
 
-      const tri = Math.min(W * 0.48, L * 0.38, 2.25);
-      const lisX = ox + rw*0.5, lisY = oy + rl*0.62;
-      const spkY = oy + Math.max(0.55, L*0.62 - (tri*Math.sqrt(3))/2) * scale;
-      const spkLX = ox + (W*0.5 - tri*0.5) * scale, spkRX = ox + (W*0.5 + tri*0.5) * scale;
+      const tri = Math.min(W * 0.64, L * 0.46, 2.75);
+      const lisX = ox + rw*0.5, lisY = oy + rl*0.60;
+      const spkY = oy + Math.max(0.55, L*0.60 - tri*0.68) * scale;
+      const spkLX = ox + Math.max(0.35, W*0.5 - tri*0.55) * scale;
+      const spkRX = ox + Math.min(W - 0.35, W*0.5 + tri*0.55) * scale;
       g.beginPath(); g.setLineDash([4,4]); g.moveTo(spkLX,spkY); g.lineTo(lisX,lisY); g.lineTo(spkRX,spkY); g.closePath();
       g.strokeStyle = col.muted; g.lineWidth = 1; g.stroke(); g.setLineDash([]);
 
@@ -1210,7 +1287,7 @@
       document.getElementById("tabHeadphone").className = isHp ? "btn btn-primary" : "btn btn-ghost";
       document.getElementById("tabStudio").className = !isHp ? "btn btn-primary" : "btn btn-ghost";
       document.getElementById("stageTitle").textContent = isHp ? "传奇耳机声场示意图" : "定制录音室声学俯视图";
-      document.getElementById("stageHint").textContent = isHp ? "大耳声场 / 木碗微共振" : "等边三角摆位 + 头部追踪朝向";
+      document.getElementById("stageHint").textContent = isHp ? "宽声场 M/S + 去相关空间光晕" : "宽摆位监听 + 强头影分离 + 头部朝向";
       updateRoutingAndDSP(true);
     }
 
@@ -1219,11 +1296,17 @@
     document.getElementById("btnBypass").onclick = () => {
       state.bypass = !state.bypass;
       const b = document.getElementById("btnBypass");
-      b.textContent = state.bypass ? "DSP: 已旁路 (纯原声)" : "DSP: 开启 (点此对比原声)";
+      b.textContent = state.bypass ? "DSP: 已旁路 (等响度纯原声)" : "DSP: 开启 (点此等响度对比原声)";
       b.className = state.bypass ? "btn btn-ghost" : "btn";
       updateRoutingAndDSP(false);
     };
     document.getElementById("chkApp3Comp").onchange = (e) => { state.app3Comp = e.target.checked; updateRoutingAndDSP(false); };
+    document.getElementById("rngWidth").oninput = (e) => {
+      state.widthPct = Number(e.target.value);
+      const tag = state.widthPct < 100 ? "紧凑" : state.widthPct <= 115 ? "自然" : state.widthPct <= 140 ? "开阔" : "超宽脱头";
+      document.getElementById("valWidth").textContent = `${state.widthPct}% (${tag})`;
+      updateRoutingAndDSP(false);
+    };
     document.getElementById("btnPlayPause").onclick = () => {
       if (state.isPlaying) {
         if (state.sourceType === "demo" && ctx) demoOffset = (ctx.currentTime - demoStartTime) % demoBuffer.duration;
