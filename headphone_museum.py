@@ -29,6 +29,7 @@ from dsp_core import (
     normalize_peak,
     peq_to_impulse_response,
     save_wav_24bit,
+    save_wav_32bit_float,
 )
 
 
@@ -352,5 +353,5 @@ def export_headphone_preset(
         ear_cal_8k=ear_cal_8k,
         ear_cal_10k=ear_cal_10k,
     )
-    peak_dbfs = save_wav_24bit(ir_path, ir_4ch, sr=DEFAULT_SR)
+    peak_dbfs = save_wav_32bit_float(ir_path, ir_4ch, sr=DEFAULT_SR)
     return preamp_db, peak_dbfs

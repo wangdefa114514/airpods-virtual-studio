@@ -27,6 +27,7 @@ from dsp_core import (
     normalize_peak,
     peq_to_impulse_response,
     save_wav_24bit,
+    save_wav_32bit_float,
 )
 from headphone_museum import AIRPODS_PRO_3_TO_DF_FILTERS, build_ear_calibration_filters
 
@@ -236,14 +237,15 @@ def _binaural_hrtf_taps(
     elevation_rad: float,
     fs: int = DEFAULT_SR,
     tap_len: int = 128,
+    extra_delay_samp: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Analytical binaural HRTF pair (h_left, h_right) for a source at (az, el).
 
     Convention: az = 0 straight ahead, +az = right, -az = left; el = 0 horizontal.
     """
     itd_s = _woodworth_itd_sec(azimuth_rad)
-    # Center base delay at 32 samples so fractional delays fit cleanly
-    base_d = 32.0
+    # Center base delay at 32 samples (+ sub-sample fractional offset) so fractional delays fit cleanly
+    base_d = 32.0 + float(extra_delay_samp)
     delay_l = base_d + (itd_s * fs if itd_s > 0.0 else 0.0)
     delay_r = base_d + (-itd_s * fs if itd_s < 0.0 else 0.0)
 
@@ -351,8 +353,9 @@ def _synthesize_late_diffuse_tail(
     d_hi = np.exp(-6.907755 * t_rel / max(rt_high, 0.05))
 
     tail = env_in * (0.95 * n_lo * d_lo + 1.0 * n_mi * d_mi + 0.72 * n_hi * d_hi)
-    rms = float(np.sqrt(np.mean(tail * tail)) + 1e-12)
-    return tail * (level_scale / rms)
+    # Normalize by total L2 energy (independent of ir_len / trailing silence)
+    energy = float(np.sqrt(np.sum(tail * tail)) + 1e-12)
+    return tail * (level_scale / energy)
 
 
 def generate_studio_brir(
@@ -435,9 +438,11 @@ def generate_studio_brir(
                     if dist < 0.2:
                         continue
 
-                    # Relative arrival time (direct sound anchored at ~2 ms)
+                    # Relative arrival time with full sub-sample precision (direct anchored at ~2 ms)
                     delay_s = (dist / SPEED_OF_SOUND) - t_ref + 0.002
-                    delay_samp = int(round(delay_s * fs))
+                    exact_delay_samp = delay_s * fs
+                    delay_samp = int(math.floor(exact_delay_samp))
+                    frac_samp = exact_delay_samp - delay_samp
                     if delay_samp < 0 or delay_samp + 320 >= ir_len:
                         continue
 
@@ -449,7 +454,9 @@ def generate_studio_brir(
 
                     # Inverse-distance attenuation normalized to direct sound
                     gain = direct_dist / dist
-                    hl, hr = _binaural_hrtf_taps(az, el, fs=fs, tap_len=128)
+                    hl, hr = _binaural_hrtf_taps(
+                        az, el, fs=fs, tap_len=128, extra_delay_samp=frac_samp
+                    )
 
                     if order == 0:
                         direct_l[delay_samp : delay_samp + len(hl)] += gain * hl
@@ -502,11 +509,14 @@ def generate_studio_brir(
             ear_r = apply_peq(ear_r, modal_filters, fs=fs, preamp_db=0.0)
 
         # Late diffuse reverberation tail (decorrelated L/R)
-        direct_rms = float(np.sqrt(np.mean(direct_l[:2048] ** 2 + direct_r[:2048] ** 2)) + 1e-12)
-        # Scale late tail energy proportionally to room liveness (RT60)
-        tail_scale = direct_rms * float(np.clip(0.11 * math.sqrt(rt60_bands[3] / 0.20), 0.04, 0.24))
-        tail_l = _synthesize_late_diffuse_tail(rt60_bands, ir_len, 0.048, fs, seed_base, tail_scale)
-        tail_r = _synthesize_late_diffuse_tail(rt60_bands, ir_len, 0.048, fs, seed_base + 101, tail_scale)
+        # Match total L2 energy against direct sound energy (invariant to ir_len)
+        direct_energy = float(
+            np.sqrt(0.5 * (np.sum(direct_l[:2048] ** 2) + np.sum(direct_r[:2048] ** 2))) + 1e-12
+        )
+        # Target realistic studio DRR (+10 dB mastering room -> +4 dB living room)
+        tail_energy = direct_energy * float(np.clip(0.28 * math.sqrt(rt60_bands[3] / 0.22), 0.12, 0.65))
+        tail_l = _synthesize_late_diffuse_tail(rt60_bands, ir_len, 0.048, fs, seed_base, tail_energy)
+        tail_r = _synthesize_late_diffuse_tail(rt60_bands, ir_len, 0.048, fs, seed_base + 101, tail_energy)
         ear_l += tail_l
         ear_r += tail_r
 
@@ -607,5 +617,5 @@ def export_studio_brir(
         fs=DEFAULT_SR,
         apply_app3_compensation=apply_app3_compensation,
     )
-    peak_dbfs = save_wav_24bit(out_path, brir_4ch, sr=DEFAULT_SR)
+    peak_dbfs = save_wav_32bit_float(out_path, brir_4ch, sr=DEFAULT_SR)
     return metrics, peak_dbfs

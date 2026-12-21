@@ -51,8 +51,8 @@ python3 -m venv .venv
 
 - `exports/peq/` — Ready-to-import EqualizerAPO / iOS 27 system PEQ `.txt` files (with anti-clipping preamp) for:
   - `neutral_reference`, `hd800s`, `he90`, `he1`, `sony_r10_bass_light`, `sony_r10_bass_heavy`
-- `exports/ir/` — 24-bit / 48 kHz 4-channel True-Stereo (`LL, LR, RL, RR`) headphone convolution IRs
-- `exports/studio/` — 24-bit / 48 kHz 4-channel True-Stereo mastering studio BRIR (`mastering_22m2_genelec8351b_4ch.wav`)
+- `exports/ir/` — 32-bit float / 48 kHz 4-channel True-Stereo (`LL, LR, RL, RR`) headphone convolution IRs
+- `exports/studio/` — 32-bit float / 48 kHz 4-channel True-Stereo mastering studio BRIR (`mastering_22m2_genelec8351b_4ch.wav`)
 
 ## AirPods Pro 3 Listening Setup
 

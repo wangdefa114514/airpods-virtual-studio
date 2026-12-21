@@ -284,6 +284,14 @@ def save_wav_24bit(path: str, audio: np.ndarray, sr: int = DEFAULT_SR) -> float:
     return 20.0 * math.log10(max(peak, 1e-12))
 
 
+def save_wav_32bit_float(path: str, audio: np.ndarray, sr: int = DEFAULT_SR) -> float:
+    """Save convolution IR/BRIR as 32-bit IEEE float WAV for maximum dynamic range."""
+    arr = np.asarray(audio, dtype=np.float32)
+    peak = float(np.max(np.abs(arr)))
+    sf.write(path, arr, sr, subtype="FLOAT")
+    return 20.0 * math.log10(max(peak, 1e-12))
+
+
 def format_peq_txt(
     title: str,
     filters: Sequence[BiquadFilter],
