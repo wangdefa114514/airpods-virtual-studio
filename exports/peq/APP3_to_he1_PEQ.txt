@@ -1,0 +1,19 @@
+# AirPods Pro 3 (ANC On) -> Sennheiser Orpheus HE 1 (Gen 2)
+# Format: EqualizerAPO / iOS 27 System PEQ (48 kHz)
+# Target device: AirPods Pro 3 (ANC On, iOS 27 Default/Recommended EQ, Spatial Audio OFF)
+# Closest-to-reference flagship tuning with ultra-subtle -68 dB tube warmth.
+# Linear sub-bass extension down to 20 Hz.
+Preamp: -2.14 dB
+Filter 1: ON LSC Fc 85.0 Hz Gain -3.40 dB Q 0.710
+Filter 2: ON PK Fc 165.0 Hz Gain -1.60 dB Q 1.150
+Filter 3: ON PK Fc 420.0 Hz Gain +0.90 dB Q 1.300
+Filter 4: ON PK Fc 1150.0 Hz Gain -0.80 dB Q 1.400
+Filter 5: ON PK Fc 2850.0 Hz Gain +2.10 dB Q 1.650
+Filter 6: ON PK Fc 5800.0 Hz Gain -2.40 dB Q 2.800
+Filter 7: ON PK Fc 8400.0 Hz Gain +1.50 dB Q 2.400
+Filter 8: ON HSC Fc 11500.0 Hz Gain -1.80 dB Q 0.850
+Filter 9: ON LSC Fc 90.0 Hz Gain +2.40 dB Q 0.710
+Filter 10: ON PK Fc 210.0 Hz Gain +0.50 dB Q 1.100
+Filter 11: ON PK Fc 2200.0 Hz Gain -0.90 dB Q 1.500
+Filter 12: ON PK Fc 4200.0 Hz Gain +0.60 dB Q 2.000
+Filter 13: ON HSC Fc 10000.0 Hz Gain +1.80 dB Q 0.780
