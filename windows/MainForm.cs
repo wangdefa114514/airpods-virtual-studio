@@ -51,7 +51,7 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "AirPods Pro 3 Virtual Studio — Windows 桌面声学控制台 v1.3.0";
+        Text = "AirPods Pro 3 Virtual Studio — Windows 桌面声学控制台 v1.4.0 (实测库拟合)";
         Size = new Size(1340, 860);
         MinimumSize = new Size(1060, 700);
         BackColor = _bg;

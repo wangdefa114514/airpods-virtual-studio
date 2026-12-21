@@ -1,0 +1,42 @@
+name: Build & Publish Android APK
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Build Signed Release APK
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload Android APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ -z "$TAG" ] || [ "$TAG" = "main" ]; then
+            TAG="v1.4.0"
+          fi
+          OUT="AirPodsVirtualStudio-${TAG}-android-tablet.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
+          gh release upload "$TAG" "$OUT" --clobber

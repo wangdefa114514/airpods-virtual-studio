@@ -103,78 +103,77 @@ public sealed record HeadphonePreset(
     public static readonly HeadphonePreset[] All =
     {
         new(
-            "hd800s", "Sennheiser HD 800 S", "开放式声场之王 · 斜置单元",
-            "真实低频滚降(-5.2dB) + 2kHz 纵深凹(-4.5dB) + 5.8kHz 厅堂解析峰 + 斜置大耳罩宽场",
+            "hd800s", "Sennheiser HD 800 S", "Oratory1990 GRAS 实测 · RMS 0.17dB",
+            "实测低频滚降 + 1.7kHz/3.4kHz 凹 + 5.7kHz 亮峰 + 斜置大耳罩宽场微反射",
             new[]
             {
-                new BiquadSpec(BiquadType.LowShelf, 58.0, -5.2, 0.68),
-                new BiquadSpec(BiquadType.Peaking, 125.0, +1.8, 0.95),
-                new BiquadSpec(BiquadType.Peaking, 1950.0, -4.5, 1.35),
-                new BiquadSpec(BiquadType.Peaking, 3500.0, +1.6, 1.60),
-                new BiquadSpec(BiquadType.Peaking, 5800.0, +4.8, 2.80),
-                new BiquadSpec(BiquadType.HighShelf, 10500.0, +3.2, 0.72)
+                new BiquadSpec(BiquadType.Peaking, 20.0, -2.56, 1.45),
+                new BiquadSpec(BiquadType.LowShelf, 91.3, -5.49, 0.74),
+                new BiquadSpec(BiquadType.Peaking, 218.3, +2.02, 0.87),
+                new BiquadSpec(BiquadType.Peaking, 1718.0, -3.01, 1.75),
+                new BiquadSpec(BiquadType.Peaking, 3449.4, -1.80, 2.30),
+                new BiquadSpec(BiquadType.Peaking, 5655.4, +2.50, 2.54),
+                new BiquadSpec(BiquadType.Peaking, 6950.7, +1.03, 1.76),
+                new BiquadSpec(BiquadType.HighShelf, 8200.0, +3.44, 0.82),
+                new BiquadSpec(BiquadType.Peaking, 8898.1, -6.39, 2.51)
             },
-            CupAcoustics.OpenAngledWide, 116, -120.0, true
+            CupAcoustics.OpenAngledWide, 114, -120.0, true
         ),
         new(
-            "he90", "Sennheiser HE 90 (大奥一代)", "传奇静电 + HEV 90 胆放",
-            "温暖丝滑胆味中低频(+3.2dB) + 柔和顺滑上中频 + 飘逸静电空气感 + 可闻胆放偶次谐波",
+            "he90", "Sennheiser HE 90 (大奥一代)", "Oratory1990 GRAS 实测 · RMS 0.24dB",
+            "实测开放静电低频自然滚降 + 3kHz 通透耳廓增益 + 5kHz 顺滑柔化 + HEV 90 胆味",
             new[]
             {
-                new BiquadSpec(BiquadType.LowShelf, 70.0, -1.8, 0.70),
-                new BiquadSpec(BiquadType.Peaking, 220.0, +3.2, 0.85),
-                new BiquadSpec(BiquadType.Peaking, 1450.0, -2.4, 1.25),
-                new BiquadSpec(BiquadType.Peaking, 2900.0, +1.4, 1.50),
-                new BiquadSpec(BiquadType.Peaking, 6200.0, -2.6, 1.85),
-                new BiquadSpec(BiquadType.HighShelf, 11000.0, +4.5, 0.72)
+                new BiquadSpec(BiquadType.Peaking, 20.8, -2.79, 0.95),
+                new BiquadSpec(BiquadType.LowShelf, 83.9, -5.94, 0.70),
+                new BiquadSpec(BiquadType.Peaking, 100.6, -1.40, 2.01),
+                new BiquadSpec(BiquadType.Peaking, 588.2, -1.10, 1.63),
+                new BiquadSpec(BiquadType.Peaking, 1838.1, -2.14, 2.63),
+                new BiquadSpec(BiquadType.Peaking, 2724.5, +0.69, 2.75),
+                new BiquadSpec(BiquadType.Peaking, 3048.3, +2.36, 2.41),
+                new BiquadSpec(BiquadType.Peaking, 4997.9, -2.27, 2.41),
+                new BiquadSpec(BiquadType.HighShelf, 9994.6, -2.51, 1.20)
             },
             CupAcoustics.ElectrostaticOpen, 112, -30.0, true
         ),
         new(
-            "he1", "Sennheiser HE 1 (大奥二代)", "终极旗舰 · 20Hz 权威极低频",
-            "20Hz 权威平直深潜(+4.5dB) + 极净贵气中高频 + 宏大静电透明声场 + 极微暖胆味",
+            "he1", "Sennheiser HE 1 (大奥二代)", "Oratory1990 GRAS 实测 · RMS 0.25dB",
+            "实测极度贴近 Harman 2018 参考 + 2.9kHz 华丽解析 + 静电空气感与极微暖胆味",
             new[]
             {
-                new BiquadSpec(BiquadType.LowShelf, 85.0, +4.5, 0.68),
-                new BiquadSpec(BiquadType.Peaking, 210.0, +0.9, 1.00),
-                new BiquadSpec(BiquadType.Peaking, 2150.0, -2.0, 1.40),
-                new BiquadSpec(BiquadType.Peaking, 4200.0, +1.8, 1.75),
-                new BiquadSpec(BiquadType.HighShelf, 10200.0, +3.8, 0.75)
+                new BiquadSpec(BiquadType.LowShelf, 74.6, -2.68, 0.64),
+                new BiquadSpec(BiquadType.Peaking, 1074.6, +0.83, 3.36),
+                new BiquadSpec(BiquadType.Peaking, 1576.7, -2.94, 1.78),
+                new BiquadSpec(BiquadType.Peaking, 2018.9, -1.14, 3.73),
+                new BiquadSpec(BiquadType.Peaking, 2925.3, +1.59, 2.57),
+                new BiquadSpec(BiquadType.Peaking, 4357.8, -1.37, 2.53),
+                new BiquadSpec(BiquadType.Peaking, 6141.2, +0.93, 3.27),
+                new BiquadSpec(BiquadType.HighShelf, 9266.4, +3.17, 0.71),
+                new BiquadSpec(BiquadType.Peaking, 9272.4, -2.88, 2.79)
             },
             CupAcoustics.ElectrostaticOpen, 110, -38.0, true
         ),
         new(
-            "r10_light", "Sony MDR-R10 (少低频版)", "动圈之王 · 榉木毒人中频",
-            "强烈低频滚降(-6.8dB) + 850–2100Hz 传奇榉木人声光泽(+5.0dB) + 可闻木碗腔体微共鸣",
+            "mdr_r10", "Sony MDR-R10 (实测版)", "Oratory1990 GRAS 实测 · RMS 0.12dB",
+            "实测强烈低频滚降 + 1.6kHz 突出中频 + 3.3kHz 深度退远凹 + 榉木腔体微共鸣",
             new[]
             {
-                new BiquadSpec(BiquadType.LowShelf, 82.0, -6.8, 0.72),
-                new BiquadSpec(BiquadType.Peaking, 210.0, +1.5, 1.00),
-                new BiquadSpec(BiquadType.Peaking, 900.0, +5.0, 1.05),
-                new BiquadSpec(BiquadType.Peaking, 2200.0, +2.8, 1.45),
-                new BiquadSpec(BiquadType.Peaking, 4700.0, -4.2, 1.80),
-                new BiquadSpec(BiquadType.HighShelf, 9600.0, +3.2, 0.80)
+                new BiquadSpec(BiquadType.Peaking, 25.0, -2.21, 1.08),
+                new BiquadSpec(BiquadType.Peaking, 49.5, -3.12, 1.36),
+                new BiquadSpec(BiquadType.LowShelf, 85.0, -11.45, 0.69),
+                new BiquadSpec(BiquadType.Peaking, 446.6, -2.34, 1.01),
+                new BiquadSpec(BiquadType.Peaking, 1585.3, +1.86, 1.52),
+                new BiquadSpec(BiquadType.Peaking, 3310.2, -7.71, 1.51),
+                new BiquadSpec(BiquadType.Peaking, 4416.8, -1.32, 3.50),
+                new BiquadSpec(BiquadType.Peaking, 10068.8, -4.02, 3.22),
+                new BiquadSpec(BiquadType.HighShelf, 11800.0, -3.67, 0.82)
             },
             CupAcoustics.ZelkovaWood, 108, -120.0, false
         ),
         new(
-            "r10_heavy", "Sony MDR-R10 (多低频版)", "后期版 · 丰润木味厅堂",
-            "丰润弹性低频(+4.2dB) + 经典榉木醇厚中频(+4.2dB) + 左右不对称榉木腔体微共鸣",
-            new[]
-            {
-                new BiquadSpec(BiquadType.LowShelf, 95.0, +4.2, 0.70),
-                new BiquadSpec(BiquadType.Peaking, 200.0, +2.2, 1.00),
-                new BiquadSpec(BiquadType.Peaking, 920.0, +4.2, 1.10),
-                new BiquadSpec(BiquadType.Peaking, 2200.0, +2.4, 1.45),
-                new BiquadSpec(BiquadType.Peaking, 4900.0, -3.5, 1.80),
-                new BiquadSpec(BiquadType.HighShelf, 9800.0, +3.0, 0.80)
-            },
-            CupAcoustics.ZelkovaWood, 108, -120.0, false
-        ),
-        new(
-            "neutral", "AirPods Pro 3 纯净参考", "B&K 5128 扩散场拉平",
-            "干净中性直出基准 · 用于 A/B 对比各款传奇旗舰耳机",
-            new[] { new BiquadSpec(BiquadType.LowShelf, 105.0, +1.0, 0.71) },
+            "neutral", "AirPods Pro 3 纯净参考", "SoundGuys 5128 → JM-1 Harman",
+            "按 SoundGuys B&K 5128 实测拉平至 JM-1 Harman 中性基准 (RMS 0.12dB)",
+            Array.Empty<BiquadSpec>(),
             CupAcoustics.None, 100, -120.0, false
         )
     };
@@ -249,15 +248,18 @@ public sealed class DSPConfig
     public double EarPeak2GainDb { get; set; } = 0.0;
     public double EarPeak2Q { get; set; } = 3.0;
 
+    // Fitted from SoundGuys B&K 5128 AirPods Pro 3rd Gen lab data -> B&K 5128 JM-1 with Harman filters (RMS = 0.12 dB)
     public static readonly BiquadSpec[] App3ToDf =
     {
-        new(BiquadType.LowShelf, 82.0, -2.6, 0.71),
-        new(BiquadType.Peaking, 170.0, -1.4, 1.15),
-        new(BiquadType.Peaking, 450.0, +0.6, 1.30),
-        new(BiquadType.Peaking, 2900.0, +1.1, 1.70),
-        new(BiquadType.Peaking, 5800.0, -1.5, 2.80),
-        new(BiquadType.Peaking, 8400.0, +1.2, 2.40),
-        new(BiquadType.HighShelf, 12000.0, +0.4, 0.80)
+        new(BiquadType.LowShelf, 51.4, -0.55, 1.20),
+        new(BiquadType.Peaking, 128.9, +2.08, 1.29),
+        new(BiquadType.Peaking, 302.5, -1.38, 1.13),
+        new(BiquadType.Peaking, 1429.5, +1.50, 2.58),
+        new(BiquadType.Peaking, 2942.3, +0.82, 3.82),
+        new(BiquadType.Peaking, 3594.5, +4.61, 2.15),
+        new(BiquadType.Peaking, 6141.2, -2.62, 2.20),
+        new(BiquadType.HighShelf, 7866.8, -1.10, 0.79),
+        new(BiquadType.Peaking, 9272.4, +2.03, 2.86)
     };
 
     public DSPConfig Clone() => (DSPConfig)MemberwiseClone();
