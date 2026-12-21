@@ -31,11 +31,14 @@ class RealtimeDSPEngine(
     private var dcStateL = 0f; private var dcStateR = 0f
     private var dcPrevInL = 0f; private var dcPrevInR = 0f
 
-    // Sony R10 asymmetric wood-cup delay line (max 512 samples)
-    private var hasWoodCup = false
+    // Earcup / acoustic chamber delay line (max 512 samples) + wooden LPF state
+    private var cupAcoustics = CupAcoustics.NONE
+    private var cupWet = 0f
     private val cupRingL = FloatArray(512)
     private val cupRingR = FloatArray(512)
     private var cupPos = 0
+    private var woodLpL = 0f
+    private var woodLpR = 0f
 
     // Partitioned Overlap-Add FFT Convolver (block = 512, FFT = 1024)
     private val blockSize = 512
@@ -93,11 +96,14 @@ class RealtimeDSPEngine(
         }
         val preDb = copy.computePreampDb(filters)
         val preLin = 10.0.pow(preDb / 20.0).toFloat()
-        val bypLin = 10.0.pow(min(preDb, -2.5) / 20.0).toFloat()
-        val newTubeK = if (copy.mode == AudioMode.HEADPHONE && copy.headphonePreset.tubeDb > -110.0) {
-            (2.0 * 10.0.pow(copy.headphonePreset.tubeDb / 20.0)).toFloat()
+        val bypLin = 10.0.pow(min(preDb, -3.5) / 20.0).toFloat()
+        val intensity = (copy.characterIntensityPct / 100.0).coerceIn(0.4, 1.6)
+        val newTubeK = if (copy.mode == AudioMode.HEADPHONE && copy.headphonePreset.tubeDriveDb > -110.0) {
+            (2.2 * 10.0.pow(copy.headphonePreset.tubeDriveDb / 20.0) * intensity).toFloat().coerceAtMost(0.28f)
         } else 0f
-        val newWoodCup = copy.mode == AudioMode.HEADPHONE && copy.headphonePreset.hasWoodCup
+        val newCup = if (copy.mode == AudioMode.HEADPHONE) copy.headphonePreset.cupAcoustics else CupAcoustics.NONE
+        val fecScale = if (copy.headphonePreset.isOpenBack) (0.40 + 0.60 * copy.fecPinnaCouplingPct / 100.0) else 1.0
+        val newCupWet = (intensity * fecScale).toFloat().coerceIn(0f, 1.5f)
 
         var newParts: Array<Array<FloatArray>>? = null
         var newNParts = 0
@@ -134,7 +140,8 @@ class RealtimeDSPEngine(
             preampLin = preLin
             bypassMatchLin = bypLin
             tubeK = newTubeK
-            hasWoodCup = newWoodCup
+            cupAcoustics = newCup
+            cupWet = newCupWet
 
             if (newParts != null) {
                 numParts = newNParts
@@ -165,10 +172,16 @@ class RealtimeDSPEngine(
             val pre = preampLin
             val isStudio = config.mode == AudioMode.STUDIO && numParts > 0
             val nb = numBiquads
-            val wRatio = config.stereoWidthPct / 100f
+            val presetWidth = if (config.mode == AudioMode.HEADPHONE) {
+                val delta = (config.headphonePreset.nativeWidthPct - 100) * (config.characterIntensityPct / 100f)
+                (100f + delta) / 100f
+            } else 1f
+            val wRatio = (config.stereoWidthPct / 100f) * presetWidth
             val doWidth = abs(wRatio - 1f) > 0.01f
             val midG = if (doWidth) 1f / sqrt(0.5f + 0.5f * wRatio * wRatio) else 1f
             val sideG = wRatio * midG
+            val cupMode = cupAcoustics
+            val cw = cupWet
 
             for (i in 0 until frameCount) {
                 var l = buf[i * 2] * pre
@@ -202,24 +215,58 @@ class RealtimeDSPEngine(
                 }
                 l = dl.toFloat(); r = dr.toFloat()
 
-                // 3. Sony MDR-R10 Asymmetric Zelkova Wood-Cup Micro-Reflections
-                if (hasWoodCup) {
+                // 3. Headphone Earcup / Acoustic Chamber Micro-Reflections (ZERO mono-izing crossfeed!)
+                if (cupMode != CupAcoustics.NONE && cw > 0.01f) {
                     cupRingL[cupPos] = l
                     cupRingR[cupPos] = r
-                    val lCup = l + 0.080f * cupRingL[(cupPos - 65) and 511] -
-                        0.055f * cupRingL[(cupPos - 120) and 511] +
-                        0.038f * cupRingL[(cupPos - 187) and 511]
-                    val rCup = r + 0.080f * cupRingR[(cupPos - 75) and 511] -
-                        0.055f * cupRingR[(cupPos - 135) and 511] +
-                        0.038f * cupRingR[(cupPos - 205) and 511]
+                    when (cupMode) {
+                        CupAcoustics.OPEN_ANGLED_WIDE -> {
+                            // HD 800 S angled-driver spacious open earcup reflections + subtle decorrelated width
+                            val refL = 0.14f * cupRingL[(cupPos - 23) and 511] -
+                                0.09f * cupRingL[(cupPos - 59) and 511] +
+                                0.06f * cupRingL[(cupPos - 131) and 511] -
+                                0.05f * cupRingR[(cupPos - 97) and 511]
+                            val refR = 0.14f * cupRingR[(cupPos - 29) and 511] -
+                                0.09f * cupRingR[(cupPos - 67) and 511] +
+                                0.06f * cupRingR[(cupPos - 149) and 511] -
+                                0.05f * cupRingL[(cupPos - 103) and 511]
+                            l = (l + refL * cw) * 0.94f
+                            r = (r + refR * cw) * 0.94f
+                        }
+                        CupAcoustics.ELECTROSTATIC_OPEN -> {
+                            // HE 90 / HE 1 large open electrostatic diaphragm airy shimmer (0.35-2.6ms)
+                            val refL = 0.11f * cupRingL[(cupPos - 19) and 511] +
+                                0.07f * cupRingL[(cupPos - 73) and 511] -
+                                0.04f * cupRingR[(cupPos - 113) and 511]
+                            val refR = 0.11f * cupRingR[(cupPos - 23) and 511] +
+                                0.07f * cupRingR[(cupPos - 79) and 511] -
+                                0.04f * cupRingL[(cupPos - 127) and 511]
+                            l = (l + refL * cw) * 0.95f
+                            r = (r + refR * cw) * 0.95f
+                        }
+                        CupAcoustics.ZELKOVA_WOOD -> {
+                            // Sony MDR-R10 unmistakable asymmetric Zelkova wood-cup damped cavity resonance
+                            val rawL = 0.22f * cupRingL[(cupPos - 65) and 511] -
+                                0.14f * cupRingL[(cupPos - 121) and 511] +
+                                0.09f * cupRingL[(cupPos - 187) and 511]
+                            val rawR = 0.22f * cupRingR[(cupPos - 75) and 511] -
+                                0.14f * cupRingR[(cupPos - 137) and 511] +
+                                0.09f * cupRingR[(cupPos - 207) and 511]
+                            // Warm wooden absorption low-pass (~3.2 kHz)
+                            woodLpL += 0.34f * (rawL - woodLpL)
+                            woodLpR += 0.34f * (rawR - woodLpR)
+                            l = (l + woodLpL * cw) * 0.92f
+                            r = (r + woodLpR * cw) * 0.92f
+                        }
+                        CupAcoustics.NONE -> {}
+                    }
                     cupPos = (cupPos + 1) and 511
-                    l = lCup; r = rCup
                 }
 
                 // 4. Vacuum-Tube 2nd-Order Harmonic Sheen (HE 90 / HE 1) + DC Blocker
                 if (tubeK > 0f) {
-                    val yl = l + tubeK * l * l - 0.15f * tubeK * l * l * l
-                    val yr = r + tubeK * r * r - 0.15f * tubeK * r * r * r
+                    val yl = l + tubeK * l * l - 0.18f * tubeK * l * l * l
+                    val yr = r + tubeK * r * r - 0.18f * tubeK * r * r * r
                     dcStateL = yl - dcPrevInL + 0.9984f * dcStateL
                     dcPrevInL = yl
                     dcStateR = yr - dcPrevInR + 0.9984f * dcStateR
@@ -227,7 +274,7 @@ class RealtimeDSPEngine(
                     l = dcStateL; r = dcStateR
                 }
 
-                // 5. Optional M/S Stereo Width
+                // 5. Optional M/S Stereo Width (combines preset open-back width + user slider)
                 if (doWidth) {
                     val m = 0.5f * (l + r) * midG
                     val s = 0.5f * (l - r) * sideG

@@ -6,13 +6,14 @@ import android.net.Uri
 import java.nio.ByteOrder
 import kotlin.math.*
 
-enum class SourceKind { DEMO, PINK_NOISE, LOCAL_FILE }
+enum class SourceKind { DEMO, PINK_NOISE, SWEEP_TONE, LOCAL_FILE }
 
 /**
  * Glitch-free 48 kHz native Android AudioTrack player with generous playback buffer
  * (eliminating Android Bluetooth crackling!) supporting:
  *   - Built-in synthesized stereo Rhodes + Drums test track
  *   - Pink Noise calibrator
+ *   - 4-14 kHz Individual Ear-Canal Resonance Sweep / 1/6-Oct Narrowband Noise Finder
  *   - Any local audio file (MP3 / WAV / FLAC / M4A / OGG) via MediaExtractor + MediaCodec
  */
 class AudioPlayerEngine(
@@ -25,6 +26,8 @@ class AudioPlayerEngine(
     @Volatile var sourceKind: SourceKind = SourceKind.DEMO
         private set
     @Volatile var masterVolume: Float = 0.85f
+    @Volatile var sweepFreqHz: Double = 7800.0
+    @Volatile var sweepUseNarrowNoise: Boolean = false
 
     private var fileUri: Uri? = null
     private var playThread: Thread? = null
@@ -79,6 +82,7 @@ class AudioPlayerEngine(
                 when (kind) {
                     SourceKind.DEMO -> loopDemo(track)
                     SourceKind.PINK_NOISE -> loopPinkNoise(track)
+                    SourceKind.SWEEP_TONE -> loopSweepTone(track)
                     SourceKind.LOCAL_FILE -> if (uri != null) loopDecodedFile(track, uri) else loopDemo(track)
                 }
             } catch (_: Exception) {
@@ -139,6 +143,64 @@ class AudioPlayerEngine(
                 b4R = 0.55000f*b4R + wR*0.5329522f; b5R = -0.7616f*b5R - wR*0.0168980f
                 chunk[i * 2 + 1] = (b0R + b1R + b2R + b3R + b4R + b5R + b6R + wR * 0.5362f) * 0.045f
                 b6R = wR * 0.115926f
+            }
+            dsp.processInterleaved(chunk, blockFrames)
+            val vol = masterVolume
+            for (i in chunk.indices) chunk[i] *= vol
+            track.write(chunk, 0, chunk.size, AudioTrack.WRITE_BLOCKING)
+        }
+    }
+
+    /**
+     * 4 kHz - 14 kHz Individual Ear-Canal Resonance Finder (Hirai 2024 / ECTF):
+     * Supports pure equal-loudness sine tone OR 1/6-octave bandpass narrowband noise
+     * so the listener can pinpoint their exact occluded ear-canal standing-wave peak
+     * and verify flattening in real time.
+     */
+    private fun loopSweepTone(track: AudioTrack) {
+        val blockFrames = 512
+        val chunk = FloatArray(blockFrames * 2)
+        var phase = 0.0
+        var smoothFreq = sweepFreqHz.coerceIn(1000.0, 16000.0)
+        var seed = 246813579L
+        fun rnd(): Double {
+            seed = (seed * 1664525L + 1013904223L) and 0xFFFFFFFFL
+            return (seed.toDouble() / 4294967296.0) * 2.0 - 1.0
+        }
+        // 2-stage cascaded 1/6-oct resonant bandpass for narrowband noise mode
+        var bpZ1A = 0.0; var bpZ2A = 0.0
+        var bpZ1B = 0.0; var bpZ2B = 0.0
+        while (isPlaying) {
+            val targetF = sweepFreqHz.coerceIn(1000.0, 16000.0)
+            val useNoise = sweepUseNarrowNoise
+            // Compute 1/6-oct bandpass coeffs once per 512-sample block
+            val w0 = 2.0 * PI * smoothFreq / sampleRate
+            val qBp = 8.65 // ~1/6 octave bandwidth
+            val alpha = sin(w0) / (2.0 * qBp)
+            val a0 = 1.0 + alpha
+            val b0 = (alpha / a0)
+            val a1 = (-2.0 * cos(w0)) / a0
+            val a2 = (1.0 - alpha) / a0
+
+            for (i in 0 until blockFrames) {
+                smoothFreq += (targetF - smoothFreq) * 0.0025
+                val sample: Float
+                if (!useNoise) {
+                    phase += 2.0 * PI * smoothFreq / sampleRate
+                    if (phase >= 2.0 * PI) phase -= 2.0 * PI
+                    sample = (sin(phase) * 0.16).toFloat()
+                } else {
+                    val x = rnd()
+                    val yA = b0 * x + bpZ1A
+                    bpZ1A = -a1 * yA + bpZ2A
+                    bpZ2A = -b0 * x - a2 * yA
+                    val yB = b0 * yA + bpZ1B
+                    bpZ1B = -a1 * yB + bpZ2B
+                    bpZ2B = -b0 * yA - a2 * yB
+                    sample = (yB * 1.15).toFloat().coerceIn(-0.45f, 0.45f)
+                }
+                chunk[i * 2] = sample
+                chunk[i * 2 + 1] = sample
             }
             dsp.processInterleaved(chunk, blockFrames)
             val vol = masterVolume

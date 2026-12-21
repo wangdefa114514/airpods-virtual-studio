@@ -408,6 +408,28 @@ class MainActivity : AppCompatActivity() {
             container.addView(row)
             i += columns
         }
+
+        // Character Intensity + Open-Back FEC Pinna Coupling + ERB HF Regularization
+        addSliderRow(container, "耳机风格浓度 (Character)", 50, 150, config.characterIntensityPct, { "$it%" }) { v ->
+            config.characterIntensityPct = v
+            applyDSP(rebuildBrir = false)
+        }
+        addSliderRow(container, "开放式 FEC 外耳廓耦合 (Møller/PRTF)", 0, 100, config.fecPinnaCouplingPct, { "$it%" }) { v ->
+            config.fecPinnaCouplingPct = v
+            applyDSP(rebuildBrir = false)
+        }
+        val erbSwitch = Switch(this).apply {
+            text = "高频 ERB 平滑正则化 (>4kHz 防 5128 窄带错位)"
+            setTextColor(colorText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            isChecked = config.erbSmoothHf
+            setPadding(0, dp(6), 0, 0)
+            setOnCheckedChangeListener { _, checked ->
+                config.erbSmoothHf = checked
+                applyDSP(rebuildBrir = false)
+            }
+        }
+        container.addView(erbSwitch)
         return container
     }
 
@@ -489,28 +511,122 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildCalibrationCard(): View {
         val card = makeCard(
-            "声场宽度 & 个人耳道高频微调",
-            "默认 100% 原生声场 · 如觉得某频段刺耳或发闷可针对耳道共振微调"
+            "4–14 kHz 个体耳道扫频寻峰校准 (Hirai 2024 / ECTF)",
+            "拖动扫频找你戴入耳式最刺耳的真实驻波峰 f0 → 一键锁定并压平，突破 5128 通用曲线 ±15dB 高频上限"
         )
-        addSliderRow(card, "声场宽度", 50, 140, config.stereoWidthPct, { "$it%" }) { v ->
+
+        // Interactive 4-14 kHz Sweep Finder Controls
+        val sweepRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+        }
+        val sweepToggleBtn = Button(this).apply {
+            val active = audioPlayer.isPlaying && audioPlayer.sourceKind == SourceKind.SWEEP_TONE
+            text = if (active) "⏹ 停止扫频寻峰" else "🔊 开启 4–14kHz 扫频寻峰"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            background = roundedBg(if (active) colorAmber else colorAccent, if (active) colorAmber else colorAccent, 10, 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1.3f).apply { marginEnd = dp(6) }
+            setOnClickListener {
+                if (audioPlayer.isPlaying && audioPlayer.sourceKind == SourceKind.SWEEP_TONE) {
+                    audioPlayer.stop()
+                } else {
+                    audioPlayer.selectSource(SourceKind.SWEEP_TONE)
+                    if (!audioPlayer.isPlaying) audioPlayer.start()
+                }
+                buildAdaptiveLayout()
+            }
+        }
+        val lockPeak1Btn = Button(this).apply {
+            text = "📌 锁到峰1"
+            isAllCaps = false
+            setTextColor(colorText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            background = roundedBg(colorCardHi, colorBorder, 10, 1)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 0.7f).apply { marginEnd = dp(4) }
+            setOnClickListener {
+                config.earPeak1Freq = audioPlayer.sweepFreqHz
+                if (config.earPeak1GainDb > -1.0) config.earPeak1GainDb = -4.5
+                buildAdaptiveLayout()
+                applyDSP(rebuildBrir = false)
+            }
+        }
+        val lockPeak2Btn = Button(this).apply {
+            text = "📌 锁到点2"
+            isAllCaps = false
+            setTextColor(colorText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            background = roundedBg(colorCardHi, colorBorder, 10, 1)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 0.7f)
+            setOnClickListener {
+                config.earPeak2Freq = audioPlayer.sweepFreqHz
+                if (kotlin.math.abs(config.earPeak2GainDb) < 0.5) config.earPeak2GainDb = +2.5
+                buildAdaptiveLayout()
+                applyDSP(rebuildBrir = false)
+            }
+        }
+        sweepRow.addView(sweepToggleBtn)
+        sweepRow.addView(lockPeak1Btn)
+        sweepRow.addView(lockPeak2Btn)
+        card.addView(sweepRow)
+
+        val noiseSwitch = Switch(this).apply {
+            text = "1/6 倍频程窄带噪声寻峰（关=纯正弦扫频）"
+            setTextColor(colorSub)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            isChecked = audioPlayer.sweepUseNarrowNoise
+            setOnCheckedChangeListener { _, checked ->
+                audioPlayer.sweepUseNarrowNoise = checked
+            }
+        }
+        card.addView(noiseSwitch)
+
+        addSliderRow(
+            card, "寻峰扫频频率 (慢慢拖找刺耳尖峰)",
+            80, 280, (audioPlayer.sweepFreqHz / 50.0).roundToInt(),
+            { "${it * 50} Hz" }
+        ) { v ->
+            audioPlayer.sweepFreqHz = v * 50.0
+        }
+
+        // Band 1: Occluded Ear-Canal Standing Wave Peak Cut
+        addSliderRow(card, "① 共振峰频率 f1", 80, 280, (config.earPeak1Freq / 50.0).roundToInt(), { "${it * 50} Hz" }) { v ->
+            config.earPeak1Freq = v * 50.0
+            applyDSP(rebuildBrir = false)
+        }
+        addSliderRow(card, "① 共振峰增益 Gain1 (压平刺耳峰)", -120, 60, (config.earPeak1GainDb * 10).roundToInt(), { String.format("%+.1f dB", it / 10.0) }) { v ->
+            config.earPeak1GainDb = v / 10.0
+            applyDSP(rebuildBrir = false)
+        }
+        addSliderRow(card, "① 窄带 Q1 (越小越宽, 越大越精准)", 15, 100, (config.earPeak1Q * 10).roundToInt(), { String.format("Q=%.1f", it / 10.0) }) { v ->
+            config.earPeak1Q = v / 10.0
+            applyDSP(rebuildBrir = false)
+        }
+
+        // Band 2: Secondary Pinna Notch / Air Band
+        addSliderRow(card, "② 二次校准频率 f2", 80, 280, (config.earPeak2Freq / 50.0).roundToInt(), { "${it * 50} Hz" }) { v ->
+            config.earPeak2Freq = v * 50.0
+            applyDSP(rebuildBrir = false)
+        }
+        addSliderRow(card, "② 二次校准增益 Gain2 (补凹谷/空气感)", -120, 80, (config.earPeak2GainDb * 10).roundToInt(), { String.format("%+.1f dB", it / 10.0) }) { v ->
+            config.earPeak2GainDb = v / 10.0
+            applyDSP(rebuildBrir = false)
+        }
+        addSliderRow(card, "② 窄带 Q2", 15, 100, (config.earPeak2Q * 10).roundToInt(), { String.format("Q=%.1f", it / 10.0) }) { v ->
+            config.earPeak2Q = v / 10.0
+            applyDSP(rebuildBrir = false)
+        }
+
+        addSliderRow(card, "总声场宽度微调 (Stage Width)", 50, 140, config.stereoWidthPct, { "$it%" }) { v ->
             config.stereoWidthPct = v
-            applyDSP(rebuildBrir = false)
-        }
-        addSliderRow(card, "6 kHz 齿音区", -60, 60, (config.cal6kDb * 10).roundToInt(), { String.format("%+.1f dB", it / 10.0) }) { v ->
-            config.cal6kDb = v / 10.0
-            applyDSP(rebuildBrir = false)
-        }
-        addSliderRow(card, "8 kHz 耳道峰", -60, 60, (config.cal8kDb * 10).roundToInt(), { String.format("%+.1f dB", it / 10.0) }) { v ->
-            config.cal8kDb = v / 10.0
-            applyDSP(rebuildBrir = false)
-        }
-        addSliderRow(card, "10 kHz 空气感", -60, 60, (config.cal10kDb * 10).roundToInt(), { String.format("%+.1f dB", it / 10.0) }) { v ->
-            config.cal10kDb = v / 10.0
             applyDSP(rebuildBrir = false)
         }
 
         val resetBtn = Button(this).apply {
-            text = "重置个人校准与声场 (100% / 0dB)"
+            text = "重置个体耳道校准与声场 (0dB / 100%)"
             isAllCaps = false
             setTextColor(colorText)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
@@ -520,9 +636,12 @@ class MainActivity : AppCompatActivity() {
             ).apply { topMargin = dp(6) }
             setOnClickListener {
                 config.stereoWidthPct = 100
-                config.cal6kDb = 0.0
-                config.cal8kDb = 0.0
-                config.cal10kDb = 0.0
+                config.earPeak1Freq = 7800.0
+                config.earPeak1GainDb = 0.0
+                config.earPeak1Q = 4.5
+                config.earPeak2Freq = 10600.0
+                config.earPeak2GainDb = 0.0
+                config.earPeak2Q = 3.0
                 buildAdaptiveLayout()
                 applyDSP(rebuildBrir = false)
             }
@@ -864,6 +983,7 @@ class MainActivity : AppCompatActivity() {
         val srcStr = when (audioPlayer.sourceKind) {
             SourceKind.DEMO -> "当前音源：内置立体声电钢 + 鼓组试音曲"
             SourceKind.PINK_NOISE -> "当前音源：立体声粉红噪声频响校准"
+            SourceKind.SWEEP_TONE -> "当前音源：4–14 kHz 个体耳道扫频寻峰 (${audioPlayer.sweepFreqHz.roundToInt()} Hz)"
             SourceKind.LOCAL_FILE -> "当前音源：${loadedFileName ?: "本地音频"}"
         }
         fileLabelTv?.text = srcStr

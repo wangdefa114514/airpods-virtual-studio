@@ -71,83 +71,120 @@ data class BiquadSpec(
         val mag2 = (nr * nr + ni * ni) / max(dr * dr + di * di, 1e-18)
         return 10.0 * log10(max(mag2, 1e-18))
     }
+
+    fun scaled(intensity: Double, erbSmoothHf: Boolean): BiquadSpec {
+        val g = gainDb * intensity
+        // Regularized ERB-smoothed HF target (>4 kHz): prevents generic 5128 narrowband peaks
+        // from colliding with individual human eardrum/pinna notches (Welti/Olive AES 9658; Hirai 2024).
+        if (erbSmoothHf && freq >= 4000.0 && type == BiquadType.PEAKING && q > 1.35) {
+            val erbQ = min(q, 1.35)
+            // Preserve equivalent spectral energy when widening Q
+            val energyPreservingGain = g * sqrt(erbQ / q)
+            return copy(gainDb = energyPreservingGain, q = erbQ)
+        }
+        return copy(gainDb = g)
+    }
 }
+
+enum class CupAcoustics { NONE, OPEN_ANGLED_WIDE, ELECTROSTATIC_OPEN, ZELKOVA_WOOD }
 
 enum class HeadphonePreset(
     val displayName: String,
     val tag: String,
     val desc: String,
     val filters: List<BiquadSpec>,
-    val hasWoodCup: Boolean = false,
-    val tubeDb: Double = -120.0
+    val cupAcoustics: CupAcoustics = CupAcoustics.NONE,
+    val nativeWidthPct: Int = 100,
+    val tubeDriveDb: Double = -120.0,
+    val isOpenBack: Boolean = true
 ) {
     HD800S(
-        "Sennheiser HD 800 S", "开放式声场参考",
-        "2kHz 纵深凹 + 5.6kHz 解析峰 + 飘逸高频延伸",
+        "Sennheiser HD 800 S", "开放式声场之王 · 斜置单元",
+        "真实低频自然滚降 + 2kHz 纵深退远凹(-4.5dB) + 5.8kHz 厅堂解析峰 + 斜置大耳罩宽场",
         listOf(
-            BiquadSpec(BiquadType.LOW_SHELF, 65.0, -1.6, 0.75),
-            BiquadSpec(BiquadType.PEAKING, 120.0, +1.0, 1.00),
-            BiquadSpec(BiquadType.PEAKING, 1950.0, -2.8, 1.45),
-            BiquadSpec(BiquadType.PEAKING, 3400.0, +1.0, 1.80),
-            BiquadSpec(BiquadType.PEAKING, 5600.0, +2.8, 3.00),
-            BiquadSpec(BiquadType.HIGH_SHELF, 10500.0, +2.0, 0.75)
-        )
+            BiquadSpec(BiquadType.LOW_SHELF, 58.0, -5.2, 0.68),
+            BiquadSpec(BiquadType.PEAKING, 125.0, +1.8, 0.95),
+            BiquadSpec(BiquadType.PEAKING, 1950.0, -4.5, 1.35),
+            BiquadSpec(BiquadType.PEAKING, 3500.0, +1.6, 1.60),
+            BiquadSpec(BiquadType.PEAKING, 5800.0, +4.8, 2.80),
+            BiquadSpec(BiquadType.HIGH_SHELF, 10500.0, +3.2, 0.72)
+        ),
+        cupAcoustics = CupAcoustics.OPEN_ANGLED_WIDE,
+        nativeWidthPct = 116,
+        tubeDriveDb = -120.0,
+        isOpenBack = true
     ),
     HE90(
-        "Sennheiser HE 90 (大奥一代)", "传奇静电 + 胆放",
-        "温润丝滑中频 + 飘逸静电空气感 + HEV 90 -62dB 胆味",
+        "Sennheiser HE 90 (大奥一代)", "传奇静电 + HEV 90 胆放",
+        "温暖丝滑胆味中低频(+3.2dB) + 柔和不刺耳上中频 + 飘逸静电空气感 + 可闻胆放偶次谐波",
         listOf(
-            BiquadSpec(BiquadType.LOW_SHELF, 75.0, +0.8, 0.72),
-            BiquadSpec(BiquadType.PEAKING, 240.0, +1.0, 1.05),
-            BiquadSpec(BiquadType.PEAKING, 1650.0, -1.2, 1.40),
-            BiquadSpec(BiquadType.PEAKING, 3100.0, +0.6, 1.70),
-            BiquadSpec(BiquadType.PEAKING, 6200.0, -0.8, 2.20),
-            BiquadSpec(BiquadType.HIGH_SHELF, 11000.0, +2.4, 0.75)
+            BiquadSpec(BiquadType.LOW_SHELF, 70.0, -1.8, 0.70),
+            BiquadSpec(BiquadType.PEAKING, 220.0, +3.2, 0.85),
+            BiquadSpec(BiquadType.PEAKING, 1450.0, -2.4, 1.25),
+            BiquadSpec(BiquadType.PEAKING, 2900.0, +1.4, 1.50),
+            BiquadSpec(BiquadType.PEAKING, 6200.0, -2.6, 1.85),
+            BiquadSpec(BiquadType.HIGH_SHELF, 11000.0, +4.5, 0.72)
         ),
-        tubeDb = -62.0
+        cupAcoustics = CupAcoustics.ELECTROSTATIC_OPEN,
+        nativeWidthPct = 112,
+        tubeDriveDb = -30.0, // Audible warm triode 2nd-harmonic sheen (~3.1% at 0dBFS, ~0.8% normal music)
+        isOpenBack = true
     ),
     HE1(
-        "Sennheiser HE 1 (大奥二代)", "终极参考旗舰",
-        "20Hz 平直极低频 + 贵气上中频 + -68dB 极净微暖",
+        "Sennheiser HE 1 (大奥二代)", "终极旗舰 · 20Hz 权威极低频",
+        "20Hz 权威平直深潜(+4.5dB) + 极净贵气中高频 + 宏大静电透明声场 + 极微暖胆味",
         listOf(
-            BiquadSpec(BiquadType.LOW_SHELF, 90.0, +2.2, 0.71),
-            BiquadSpec(BiquadType.PEAKING, 210.0, +0.4, 1.10),
-            BiquadSpec(BiquadType.PEAKING, 2200.0, -1.1, 1.50),
-            BiquadSpec(BiquadType.PEAKING, 4200.0, +0.7, 2.00),
-            BiquadSpec(BiquadType.HIGH_SHELF, 10000.0, +2.0, 0.78)
+            BiquadSpec(BiquadType.LOW_SHELF, 85.0, +4.5, 0.68),
+            BiquadSpec(BiquadType.PEAKING, 210.0, +0.9, 1.00),
+            BiquadSpec(BiquadType.PEAKING, 2150.0, -2.0, 1.40),
+            BiquadSpec(BiquadType.PEAKING, 4200.0, +1.8, 1.75),
+            BiquadSpec(BiquadType.HIGH_SHELF, 10200.0, +3.8, 0.75)
         ),
-        tubeDb = -68.0
+        cupAcoustics = CupAcoustics.ELECTROSTATIC_OPEN,
+        nativeWidthPct = 110,
+        tubeDriveDb = -38.0, // Subtle ultra-clean Class-A tube warmth
+        isOpenBack = true
     ),
     R10_LIGHT(
-        "Sony MDR-R10 (少低频版)", "动圈之王 · 榉木腔体",
-        "空灵毒人中频 + 左右不对称榉木木碗微反射 (1.3–4.3ms)",
+        "Sony MDR-R10 (少低频版)", "动圈之王 · 榉木毒人中频",
+        "强烈低频滚降(-6.8dB) + 850–2100Hz 传奇榉木人声光泽(+5.0dB) + 可闻木碗腔体微共鸣",
         listOf(
-            BiquadSpec(BiquadType.LOW_SHELF, 80.0, -2.8, 0.75),
-            BiquadSpec(BiquadType.PEAKING, 180.0, +0.8, 1.10),
-            BiquadSpec(BiquadType.PEAKING, 850.0, +2.1, 1.25),
-            BiquadSpec(BiquadType.PEAKING, 2100.0, +1.3, 1.55),
-            BiquadSpec(BiquadType.PEAKING, 4800.0, -1.6, 2.10),
-            BiquadSpec(BiquadType.HIGH_SHELF, 9500.0, +1.8, 0.85)
+            BiquadSpec(BiquadType.LOW_SHELF, 82.0, -6.8, 0.72),
+            BiquadSpec(BiquadType.PEAKING, 210.0, +1.5, 1.00),
+            BiquadSpec(BiquadType.PEAKING, 900.0, +5.0, 1.05),
+            BiquadSpec(BiquadType.PEAKING, 2200.0, +2.8, 1.45),
+            BiquadSpec(BiquadType.PEAKING, 4700.0, -4.2, 1.80),
+            BiquadSpec(BiquadType.HIGH_SHELF, 9600.0, +3.2, 0.80)
         ),
-        hasWoodCup = true
+        cupAcoustics = CupAcoustics.ZELKOVA_WOOD,
+        nativeWidthPct = 108,
+        tubeDriveDb = -120.0,
+        isOpenBack = false
     ),
     R10_HEAVY(
-        "Sony MDR-R10 (多低频版)", "后期版 · 丰润木味",
-        "保留传奇榉木厅堂中频光泽 + 丰润温厚低频",
+        "Sony MDR-R10 (多低频版)", "后期版 · 丰润木味厅堂",
+        "丰润弹性低频(+4.2dB) + 经典榉木醇厚中频(+4.2dB) + 左右不对称榉木腔体微共鸣",
         listOf(
-            BiquadSpec(BiquadType.LOW_SHELF, 95.0, +2.4, 0.72),
-            BiquadSpec(BiquadType.PEAKING, 190.0, +1.3, 1.05),
-            BiquadSpec(BiquadType.PEAKING, 880.0, +1.9, 1.25),
-            BiquadSpec(BiquadType.PEAKING, 2150.0, +1.2, 1.55),
-            BiquadSpec(BiquadType.PEAKING, 5000.0, -1.4, 2.00),
-            BiquadSpec(BiquadType.HIGH_SHELF, 9800.0, +1.8, 0.85)
+            BiquadSpec(BiquadType.LOW_SHELF, 95.0, +4.2, 0.70),
+            BiquadSpec(BiquadType.PEAKING, 200.0, +2.2, 1.00),
+            BiquadSpec(BiquadType.PEAKING, 920.0, +4.2, 1.10),
+            BiquadSpec(BiquadType.PEAKING, 2200.0, +2.4, 1.45),
+            BiquadSpec(BiquadType.PEAKING, 4900.0, -3.5, 1.80),
+            BiquadSpec(BiquadType.HIGH_SHELF, 9800.0, +3.0, 0.80)
         ),
-        hasWoodCup = true
+        cupAcoustics = CupAcoustics.ZELKOVA_WOOD,
+        nativeWidthPct = 108,
+        tubeDriveDb = -120.0,
+        isOpenBack = false
     ),
     NEUTRAL(
         "AirPods Pro 3 纯净参考", "B&K 5128 扩散场拉平",
-        "100% 保留原生声场宽度，仅做干净中性频响校准",
-        listOf(BiquadSpec(BiquadType.LOW_SHELF, 105.0, +1.4, 0.71))
+        "干净中性直出基准 · 用于 A/B 对比各款传奇旗舰耳机",
+        listOf(BiquadSpec(BiquadType.LOW_SHELF, 105.0, +1.0, 0.71)),
+        cupAcoustics = CupAcoustics.NONE,
+        nativeWidthPct = 100,
+        tubeDriveDb = -120.0,
+        isOpenBack = false
     )
 }
 
@@ -174,10 +211,10 @@ enum class StudioSpeaker(val displayName: String, val onAxis: List<BiquadSpec>, 
         "Yamaha NS-10M (白盆监听)",
         listOf(
             BiquadSpec(BiquadType.HIGH_PASS, 62.0, 0.0, 0.58),
-            BiquadSpec(BiquadType.LOW_SHELF, 120.0, -2.8, 0.75),
-            BiquadSpec(BiquadType.PEAKING, 1550.0, +4.2, 1.15),
-            BiquadSpec(BiquadType.PEAKING, 3600.0, +1.5, 1.8),
-            BiquadSpec(BiquadType.HIGH_SHELF, 10500.0, -2.5, 0.8)
+            BiquadSpec(BiquadType.LOW_SHELF, 120.0, -3.5, 0.75),
+            BiquadSpec(BiquadType.PEAKING, 1550.0, +5.0, 1.15),
+            BiquadSpec(BiquadType.PEAKING, 3600.0, +1.8, 1.8),
+            BiquadSpec(BiquadType.HIGH_SHELF, 10500.0, -3.0, 0.8)
         ),
         4200.0
     ),
@@ -185,10 +222,10 @@ enum class StudioSpeaker(val displayName: String, val onAxis: List<BiquadSpec>, 
         "ATC SCM25A Pro (球顶中音)",
         listOf(
             BiquadSpec(BiquadType.HIGH_PASS, 44.0, 0.0, 0.71),
-            BiquadSpec(BiquadType.PEAKING, 95.0, +1.1, 1.1),
-            BiquadSpec(BiquadType.PEAKING, 900.0, +0.8, 1.2),
-            BiquadSpec(BiquadType.PEAKING, 2800.0, +0.4, 1.6),
-            BiquadSpec(BiquadType.HIGH_SHELF, 11000.0, -0.7, 0.8)
+            BiquadSpec(BiquadType.PEAKING, 95.0, +1.5, 1.1),
+            BiquadSpec(BiquadType.PEAKING, 900.0, +1.2, 1.2),
+            BiquadSpec(BiquadType.PEAKING, 2800.0, +0.6, 1.6),
+            BiquadSpec(BiquadType.HIGH_SHELF, 11000.0, -0.8, 0.8)
         ),
         6000.0
     )
@@ -208,6 +245,9 @@ data class DSPConfig(
     var bypass: Boolean = false,
     var app3Comp: Boolean = true,
     var headphonePreset: HeadphonePreset = HeadphonePreset.HD800S,
+    var characterIntensityPct: Int = 100,   // 50%..150% headphone character strength
+    var erbSmoothHf: Boolean = true,        // Regularized ERB-smoothed HF target (>4 kHz)
+    var fecPinnaCouplingPct: Int = 65,      // 0%..100% Open-back FEC-PRTF pinna coupling compensation
     var hrirMode: HrirMode = HrirMode.KEMAR,
     var speaker: StudioSpeaker = StudioSpeaker.GENELEC_8351B,
     var treatment: RoomTreatment = RoomTreatment.PRO_MASTERING,
@@ -216,18 +256,43 @@ data class DSPConfig(
     var roomHeight: Double = 2.9,
     var headYawDeg: Double = 0.0,
     var stereoWidthPct: Int = 100,
-    var cal6kDb: Double = 0.0,
-    var cal8kDb: Double = 0.0,
-    var cal10kDb: Double = 0.0
+    // 4-14 kHz Individual Ear-Canal Sweep Peak/Notch Calibrator (Hirai 2024 / ECTF)
+    var earPeak1Freq: Double = 7800.0,      // Primary occluded ear-canal standing wave peak (4000..14000 Hz)
+    var earPeak1GainDb: Double = 0.0,       // -12.0..+6.0 dB
+    var earPeak1Q: Double = 4.5,            // 1.5..10.0
+    var earPeak2Freq: Double = 10600.0,     // Secondary pinna/canal dip or peak (4000..14000 Hz)
+    var earPeak2GainDb: Double = 0.0,       // -12.0..+8.0 dB
+    var earPeak2Q: Double = 3.0             // 1.5..10.0
 ) {
     fun activeFilters(): List<BiquadSpec> {
         val list = mutableListOf<BiquadSpec>()
         if (app3Comp) list.addAll(APP3_TO_DF)
-        if (mode == AudioMode.HEADPHONE) list.addAll(headphonePreset.filters)
-        else list.addAll(speaker.onAxis)
-        if (abs(cal6kDb) >= 0.05) list.add(BiquadSpec(BiquadType.PEAKING, 6000.0, cal6kDb, 3.0))
-        if (abs(cal8kDb) >= 0.05) list.add(BiquadSpec(BiquadType.PEAKING, 8000.0, cal8kDb, 3.0))
-        if (abs(cal10kDb) >= 0.05) list.add(BiquadSpec(BiquadType.PEAKING, 10000.0, cal10kDb, 3.0))
+
+        val intensity = characterIntensityPct / 100.0
+        if (mode == AudioMode.HEADPHONE) {
+            for (flt in headphonePreset.filters) {
+                list.add(flt.scaled(intensity, erbSmoothHf))
+            }
+            // Open-Back FEC-PRTF Coupling Compensation (Møller / Lindau / Brinkmann):
+            // Compensates the missing outer-pinna concha resonance (~4.8 kHz) & pinna notch (~7.6 kHz)
+            // + open-air diffuse shimmer (~11.5 kHz) when simulating FEC open-back headphones on an IEM.
+            if (headphonePreset.isOpenBack && fecPinnaCouplingPct > 0) {
+                val fec = fecPinnaCouplingPct / 100.0
+                list.add(BiquadSpec(BiquadType.PEAKING, 4600.0, +2.0 * fec, 1.35))
+                list.add(BiquadSpec(BiquadType.PEAKING, 7500.0, -3.0 * fec, 2.20))
+                list.add(BiquadSpec(BiquadType.HIGH_SHELF, 11800.0, +1.8 * fec, 0.75))
+            }
+        } else {
+            list.addAll(speaker.onAxis)
+        }
+
+        // Individual 4-14 kHz Ear-Canal Resonance Calibration (applied LAST, never ERB-smoothed!)
+        if (abs(earPeak1GainDb) >= 0.05) {
+            list.add(BiquadSpec(BiquadType.PEAKING, earPeak1Freq, earPeak1GainDb, earPeak1Q))
+        }
+        if (abs(earPeak2GainDb) >= 0.05) {
+            list.add(BiquadSpec(BiquadType.PEAKING, earPeak2Freq, earPeak2GainDb, earPeak2Q))
+        }
         return list
     }
 

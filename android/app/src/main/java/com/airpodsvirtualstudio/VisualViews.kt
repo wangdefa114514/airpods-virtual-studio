@@ -61,6 +61,20 @@ class FrequencyResponseView(context: Context) : View(context) {
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         canvas.drawPath(path, curvePaint)
+
+        // Highlight individual 4-14 kHz ear-canal calibration markers
+        val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F59E0B"); strokeWidth = 3f; style = Paint.Style.STROKE
+            pathEffect = DashPathEffect(floatArrayOf(6f, 6f), 0f)
+        }
+        if (!config.bypass && abs(config.earPeak1GainDb) >= 0.05) {
+            val mx = xOfF(config.earPeak1Freq.coerceIn(20.0, 20000.0))
+            canvas.drawLine(mx, padT, mx, h - padB, markerPaint)
+        }
+        if (!config.bypass && abs(config.earPeak2GainDb) >= 0.05) {
+            val mx = xOfF(config.earPeak2Freq.coerceIn(20.0, 20000.0))
+            canvas.drawLine(mx, padT, mx, h - padB, markerPaint)
+        }
     }
 }
 
@@ -102,18 +116,23 @@ class StudioFloorplanView(context: Context) : View(context) {
 
         if (config.mode == AudioMode.HEADPHONE) {
             val cx = w / 2f; val cy = h / 2f + 24f
-            val r = min(w, h) * (0.30f * (config.stereoWidthPct / 100f)).coerceAtMost(0.44f)
+            val effW = (config.stereoWidthPct / 100f) * (config.headphonePreset.nativeWidthPct / 100f)
+            val r = min(w, h) * (0.30f * effW).coerceAtMost(0.44f)
             val arcPaint = Paint(wallPaint).apply { color = Color.parseColor("#60A5FA"); strokeWidth = 6f }
             canvas.drawArc(cx - r, cy - r, cx + r, cy + r, 195f, 150f, false, arcPaint)
-            if (config.headphonePreset.hasWoodCup) {
+            if (config.headphonePreset.cupAcoustics == CupAcoustics.ZELKOVA_WOOD) {
                 val cupPaint = Paint(dashPaint).apply { color = Color.parseColor("#FBBF24") }
                 canvas.drawCircle(cx, cy, r * 0.72f, cupPaint)
+            } else if (config.headphonePreset.isOpenBack && config.fecPinnaCouplingPct > 0) {
+                val openPaint = Paint(dashPaint).apply { color = Color.parseColor("#34D399") }
+                canvas.drawCircle(cx, cy, r * 0.86f, openPaint)
             }
             canvas.drawCircle(cx, cy, 34f, headFill)
             canvas.drawCircle(cx, cy, 34f, headStroke)
             canvas.drawCircle(cx - r * 0.85f, cy - r * 0.42f, 16f, spkPaint)
             canvas.drawCircle(cx + r * 0.85f, cy - r * 0.42f, 16f, spkPaint)
-            canvas.drawText("${config.headphonePreset.displayName} · 零 Crossfeed", 20f, 38f, textPaint)
+            val fecTag = if (config.headphonePreset.isOpenBack) "FEC ${config.fecPinnaCouplingPct}%" else "密闭腔体"
+            canvas.drawText("${config.headphonePreset.displayName} · $fecTag", 20f, 38f, textPaint)
             return
         }
 
